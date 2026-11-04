@@ -2,7 +2,7 @@
 
 This deployment path runs entirely on one ARO cluster. It reuses the installed Pipelines, GitOps, Virtualization and ANF storage; ACM manages the local cluster for governance and observability. There is no ROSA destination, remote image transfer or remote GitOps registration. Historical multi-cloud resources elsewhere in this repository are separate.
 
-Use [PRESENTER.md](PRESENTER.md) for the timed console walkthrough and the exact live ApplicationSet action. `verify-runtime.py` checks real guest readiness and console-credential matches without printing passwords; `verify-observability.py --require-candidates` queries the actual ACM backend and verifies pilot history.
+Use [PRESENTER.md](PRESENTER.md) for the timed console walkthrough and the exact live ApplicationSet action, and [VALIDATED.md](VALIDATED.md) for the integration results. `verify-runtime.py` checks real guest readiness and console-credential matches without printing passwords; `verify-observability.py --require-candidates` queries the actual ACM backend and verifies pilot history.
 
 ## Workloads
 

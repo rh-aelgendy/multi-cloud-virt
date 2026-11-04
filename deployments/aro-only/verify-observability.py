@@ -32,4 +32,17 @@ for name in ['rhel9-density-01', 'rhel10-density-01']:
     print(name, 'right-sizing candidate:', candidate)
     if a.require_candidates and not candidate:
         raise SystemExit('Wait for actual idle CPU/memory history before presenting candidates')
+for metric in ['cpu_request', 'cpu_recommendation', 'memory_recommendation']:
+    expr = 'max_over_time(acm_rs_vm:namespace:' + metric + '{namespace="linux-vms-density"}[1d])'
+    response = subprocess.run([
+        'oc', 'exec', '-n', 'open-cluster-management-observability',
+        'deployment/observability-thanos-query', '--', 'curl', '-fsSG',
+        'http://localhost:9090/api/v1/query', '--data-urlencode', 'query=' + expr],
+        capture_output=True, text=True, check=True)
+    rows = json.loads(response.stdout)['data']['result']
+    values = {row['metric'].get('name'): row['value'][1] for row in rows}
+    pilots = ['rhel9-density-01', 'rhel10-density-01']
+    print('Native ACM', metric, {name: values.get(name) for name in pilots})
+    if a.require_candidates and not all(name in values for name in pilots):
+        raise SystemExit('Native recommendation history has not arrived for both pilots')
 print('All ARO dashboard queries returned actual telemetry.')

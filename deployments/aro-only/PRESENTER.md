@@ -18,6 +18,8 @@ Use the OpenShift/ACM console. Setup is already declarative; the live step is cr
 4. Open `linux-vms-prod/rhel9-gitops-01` and `windows-vms-vdi/win11-gitops-01`. Each VM has its own cloned disk and existing login Secret. The lab reconciler populates **Console → Guest login credentials** automatically.
 5. Optional self-heal: edit the RHEL VM's metadata label `owner` from `team-x` to `demo-drift`. GitOps restores `team-x` without restarting the VM.
 
+Allow several minutes for Windows first boot, its first-run update check and the initial user profile. Create the live pair early, continue the governance/dashboard segment, then return to the new Windows console. The existing `win11-dev-01` desktop is prepared for the immediate customization walkthrough.
+
 To remove only this live pair after the talk, delete ApplicationSet `aro-live-vms` with dependent resources. Application resource finalizers remove its VMs and owned disks. Keep `aro-virt-demo`, the runtime credential Secrets and the `image-factory` golden sources.
 
 ## Governance choices
