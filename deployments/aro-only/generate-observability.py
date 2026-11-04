@@ -19,8 +19,11 @@ for i,(title,queries) in enumerate(entries,8):
  for expr,label in queries:
   q=copy.deepcopy(template);q['spec']['plugin']['spec']['query']=expr;q['spec']['plugin']['spec']['seriesNameFormat']=label+' — {{node}}';p['spec']['queries'].append(q)
  config['panels'][str(i)]=p;config['layouts'][0]['spec']['items'].append({'x':i%2*12,'y':i//2*8,'width':12,'height':8,'content':{'$ref':'#/spec/panels/'+str(i)}})
+host='label_replace((sum by (cluster,instance) (max by (cluster,instance,cpu,mode) (rate(node_cpu_seconds_total{mode!~"idle|iowait"}[5m])))) * on (cluster,instance) group_left(nodename) (max by (cluster,instance,nodename) (node_uname_info{nodename=~"vms-worker-.*"})), "node", "$1", "nodename", "(.*)")'
+p=copy.deepcopy(base);p['spec']['display']['name']='Per host: busy CPU cores across all node workloads';p['spec']['queries']=p['spec']['queries'][:1];p['spec']['queries'][0]['spec']['plugin']['spec']['query']=host;p['spec']['queries'][0]['spec']['plugin']['spec']['seriesNameFormat']='Busy CPU — {{node}}';config['panels']['12']=p;config['layouts'][0]['spec']['items'].append({'x':0,'y':48,'width':24,'height':8,'content':{'$ref':'#/spec/panels/12'}})
 (root/'dashboard.json').write_text(json.dumps(board,indent=2)+'\n')
 scrape=json.loads((repo/'observability/scrapeconfig.json').read_text())
 scrape['metadata']['name']='aro-vm-metrics';scrape['spec']['jobName']='aro-vm-metrics';scrape['spec']['params']['match[]']=[s.replace('linux-vms-prod|windows-vms-vdi|team-x',regex) for s in scrape['spec']['params']['match[]']]+['{__name__="kube_node_status_allocatable",node=~"vms-worker-.*"}','{__name__="kube_pod_container_resource_requests",container="compute",namespace=~"'+regex+'"}']
+scrape['spec']['params']['match[]']+=['{__name__="node_cpu_seconds_total"}','{__name__="node_uname_info",nodename=~"vms-worker-.*"}']
 (root/'scrapeconfig.json').write_text(json.dumps(scrape,indent=2)+'\n')
 print('Rendered ARO-only VM dashboard and scoped metrics scrape')

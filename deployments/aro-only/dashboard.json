@@ -560,6 +560,46 @@
               }
             ]
           }
+        },
+        "12": {
+          "kind": "Panel",
+          "spec": {
+            "display": {
+              "name": "Per host: busy CPU cores across all node workloads"
+            },
+            "plugin": {
+              "kind": "TimeSeriesChart",
+              "spec": {
+                "legend": {
+                  "position": "bottom",
+                  "mode": "list"
+                },
+                "yAxis": {
+                  "format": {
+                    "unit": "decimal"
+                  }
+                }
+              }
+            },
+            "queries": [
+              {
+                "kind": "TimeSeriesQuery",
+                "spec": {
+                  "plugin": {
+                    "kind": "PrometheusTimeSeriesQuery",
+                    "spec": {
+                      "datasource": {
+                        "kind": "PrometheusDatasource",
+                        "name": "rbac-query-proxy-datasource"
+                      },
+                      "query": "label_replace((sum by (cluster,instance) (max by (cluster,instance,cpu,mode) (rate(node_cpu_seconds_total{mode!~\"idle|iowait\"}[5m])))) * on (cluster,instance) group_left(nodename) (max by (cluster,instance,nodename) (node_uname_info{nodename=~\"vms-worker-.*\"})), \"node\", \"$1\", \"nodename\", \"(.*)\")",
+                      "seriesNameFormat": "Busy CPU \u2014 {{node}}"
+                    }
+                  }
+                }
+              }
+            ]
+          }
         }
       },
       "layouts": [
@@ -676,6 +716,15 @@
                 "height": 8,
                 "content": {
                   "$ref": "#/spec/panels/11"
+                }
+              },
+              {
+                "x": 0,
+                "y": 48,
+                "width": 24,
+                "height": 8,
+                "content": {
+                  "$ref": "#/spec/panels/12"
                 }
               }
             ]

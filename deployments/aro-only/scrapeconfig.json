@@ -22,7 +22,9 @@
         "{__name__=\"kubevirt_vmi_memory_swap_out_traffic_bytes\",namespace=~\"linux-vms-prod|linux-vms-density|windows-vms-vdi|windows-vms-prod|image-factory\"}",
         "{__name__=\"kubevirt_vmi_info\",namespace=~\"linux-vms-prod|linux-vms-density|windows-vms-vdi|windows-vms-prod|image-factory\"}",
         "{__name__=\"kube_node_status_allocatable\",node=~\"vms-worker-.*\"}",
-        "{__name__=\"kube_pod_container_resource_requests\",container=\"compute\",namespace=~\"linux-vms-prod|linux-vms-density|windows-vms-vdi|windows-vms-prod|image-factory\"}"
+        "{__name__=\"kube_pod_container_resource_requests\",container=\"compute\",namespace=~\"linux-vms-prod|linux-vms-density|windows-vms-vdi|windows-vms-prod|image-factory\"}",
+        "{__name__=\"node_cpu_seconds_total\"}",
+        "{__name__=\"node_uname_info\",nodename=~\"vms-worker-.*\"}"
       ]
     },
     "metricRelabelings": [

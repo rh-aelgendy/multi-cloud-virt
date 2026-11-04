@@ -1,0 +1,95 @@
+{
+  "apiVersion": "tekton.dev/v1",
+  "kind": "PipelineRun",
+  "metadata": {
+    "generateName": "server2022-image-",
+    "namespace": "image-factory",
+    "annotations": {
+      "demo.openshift.io/execution-cluster": "aro"
+    }
+  },
+  "spec": {
+    "pipelineRef": {
+      "name": "windows-server2022-golden-image"
+    },
+    "taskRunTemplate": {
+      "serviceAccountName": "image-builder",
+      "podTemplate": {
+        "nodeSelector": {
+          "workload": "virt"
+        }
+      }
+    },
+    "params": [
+      {
+        "name": "toolbox-image",
+        "value": "image-registry.openshift-image-registry.svc:5000/image-factory/windows-factory@sha256:9c11816820b13306d59a9c7b9e6adf26d74dffcd52843be6a54c94e50a576225"
+      },
+      {
+        "name": "build-id",
+        "value": "server2022-build2"
+      },
+      {
+        "name": "version",
+        "value": "v1.1.0"
+      },
+      {
+        "name": "iso-url",
+        "value": "https://go.microsoft.com/fwlink/p/?LinkID=2195280&clcid=0x409&culture=en-us&country=US"
+      },
+      {
+        "name": "accept-eula",
+        "value": "false"
+      },
+      {
+        "name": "storage-class",
+        "value": "anf"
+      },
+      {
+        "name": "virtio-image",
+        "value": "registry.redhat.io/container-native-virtualization/virtio-win-rhel9@sha256:9914bc4eeb31de5d2e9b3307f41795253db7f2de4b413f58504faf1dacecbcb4"
+      },
+      {
+        "name": "iso-already-prepared",
+        "value": "true"
+      }
+    ],
+    "workspaces": [
+      {
+        "name": "artifacts",
+        "volumeClaimTemplate": {
+          "spec": {
+            "accessModes": [
+              "ReadWriteMany"
+            ],
+            "storageClassName": "anf",
+            "resources": {
+              "requests": {
+                "storage": "1Gi"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "taskRunSpecs": [
+      {
+        "pipelineTaskName": "modify-windows-iso-file",
+        "podTemplate": {
+          "securityContext": {
+            "runAsUser": 107,
+            "fsGroup": 107
+          },
+          "nodeSelector": {
+            "workload": "virt"
+          }
+        }
+      }
+    ],
+    "timeouts": {
+      "pipeline": "5h",
+      "tasks": "4h50m",
+      "finally": "10m"
+    }
+  }
+}

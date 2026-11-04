@@ -18,6 +18,16 @@
               "app": "aro-rhel-density",
               "path": "density",
               "namespace": "linux-vms-density"
+            },
+            {
+              "app": "aro-windows-server",
+              "path": "windows-server",
+              "namespace": "windows-vms-prod"
+            },
+            {
+              "app": "aro-windows-vdi",
+              "path": "windows-vdi",
+              "namespace": "windows-vms-vdi"
             }
           ]
         }

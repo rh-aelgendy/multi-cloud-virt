@@ -1,0 +1,54 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "console.openshift.io/v1",
+      "kind": "ConsoleYAMLSample",
+      "metadata": {
+        "name": "aro-win11-base"
+      },
+      "spec": {
+        "title": "Windows 11 base \u2014 local ARO",
+        "description": "ARO-only native Tekton workflow. Reuses persistent media. Set accept-eula=true after accepting applicable terms and select fresh build/version names.",
+        "targetResource": {
+          "apiVersion": "tekton.dev/v1",
+          "kind": "PipelineRun"
+        },
+        "yaml": "---\napiVersion: tekton.dev/v1\nkind: PipelineRun\nmetadata:\n  generateName: windows11-base-image-\n  namespace: image-factory\nspec:\n  pipelineRef:\n    name: windows11-base-image\n  taskRunTemplate:\n    serviceAccountName: image-builder\n    podTemplate:\n      nodeSelector:\n        workload: virt\n  params:\n  - name: build-id\n    value: win11-base-build2\n  - name: image-name\n    value: win11-base-v1-1-0\n  - name: image-version\n    value: v1.1.0\n  - name: source-image\n    value: win11-base-v1-1-0\n  - name: iso-dv-name\n    value: win11-pro-install-media\n  - name: iso-already-prepared\n    value: 'true'\n  - name: windows-edition\n    value: Windows 11 Pro\n  - name: accept-eula\n    value: 'false'\n  - name: iso-url\n    value: ''\n  timeouts:\n    pipeline: 4h\n  taskRunSpecs:\n  - pipelineTaskName: modify-windows-iso-file\n    podTemplate:\n      nodeSelector:\n        workload: virt\n      securityContext:\n        runAsUser: 107\n        fsGroup: 107\n"
+      }
+    },
+    {
+      "apiVersion": "console.openshift.io/v1",
+      "kind": "ConsoleYAMLSample",
+      "metadata": {
+        "name": "aro-win11-developer"
+      },
+      "spec": {
+        "title": "Windows 11 developer desktop \u2014 local ARO",
+        "description": "ARO-only native Tekton workflow. Reuses persistent media. Set accept-eula=true after accepting applicable terms and select fresh build/version names.",
+        "targetResource": {
+          "apiVersion": "tekton.dev/v1",
+          "kind": "PipelineRun"
+        },
+        "yaml": "---\napiVersion: tekton.dev/v1\nkind: PipelineRun\nmetadata:\n  generateName: windows11-developer-customize-\n  namespace: image-factory\nspec:\n  pipelineRef:\n    name: windows11-developer-customize\n  taskRunTemplate:\n    serviceAccountName: image-builder\n    podTemplate:\n      nodeSelector:\n        workload: virt\n  params:\n  - name: build-id\n    value: win11-dev-build2\n  - name: image-name\n    value: win11-dev-v1-1-0\n  - name: image-version\n    value: v1.1.0\n  - name: source-image\n    value: win11-base-v1-0-0\n  - name: iso-dv-name\n    value: win11-pro-install-media\n  - name: windows-edition\n    value: Windows 11 Pro\n  - name: accept-eula\n    value: 'false'\n  timeouts:\n    pipeline: 4h\n"
+      }
+    },
+    {
+      "apiVersion": "console.openshift.io/v1",
+      "kind": "ConsoleYAMLSample",
+      "metadata": {
+        "name": "aro-server2022"
+      },
+      "spec": {
+        "title": "Windows Server 2022 golden image \u2014 local ARO",
+        "description": "ARO-only native Tekton workflow. Reuses persistent media. Set accept-eula=true after accepting applicable terms and select fresh build/version names.",
+        "targetResource": {
+          "apiVersion": "tekton.dev/v1",
+          "kind": "PipelineRun"
+        },
+        "yaml": "---\napiVersion: tekton.dev/v1\nkind: PipelineRun\nmetadata:\n  generateName: server2022-image-\n  namespace: image-factory\n  annotations:\n    demo.openshift.io/execution-cluster: aro\nspec:\n  pipelineRef:\n    name: windows-server2022-golden-image\n  taskRunTemplate:\n    serviceAccountName: image-builder\n    podTemplate:\n      nodeSelector:\n        workload: virt\n  params:\n  - name: toolbox-image\n    value: image-registry.openshift-image-registry.svc:5000/image-factory/windows-factory@sha256:9c11816820b13306d59a9c7b9e6adf26d74dffcd52843be6a54c94e50a576225\n  - name: build-id\n    value: server2022-build2\n  - name: version\n    value: v1.1.0\n  - name: iso-url\n    value: https://go.microsoft.com/fwlink/p/?LinkID=2195280&clcid=0x409&culture=en-us&country=US\n  - name: accept-eula\n    value: 'false'\n  - name: storage-class\n    value: anf\n  - name: virtio-image\n    value: registry.redhat.io/container-native-virtualization/virtio-win-rhel9@sha256:9914bc4eeb31de5d2e9b3307f41795253db7f2de4b413f58504faf1dacecbcb4\n  - name: iso-already-prepared\n    value: 'true'\n  workspaces:\n  - name: artifacts\n    volumeClaimTemplate:\n      spec:\n        accessModes:\n        - ReadWriteMany\n        storageClassName: anf\n        resources:\n          requests:\n            storage: 1Gi\n  taskRunSpecs:\n  - pipelineTaskName: modify-windows-iso-file\n    podTemplate:\n      securityContext:\n        runAsUser: 107\n        fsGroup: 107\n      nodeSelector:\n        workload: virt\n  timeouts:\n    pipeline: 5h\n    tasks: 4h50m\n    finally: 10m\n"
+      }
+    }
+  ]
+}
