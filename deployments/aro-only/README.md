@@ -2,6 +2,8 @@
 
 This deployment path runs entirely on one ARO cluster. It reuses the installed Pipelines, GitOps, Virtualization and ANF storage; ACM manages the local cluster for governance and observability. There is no ROSA destination, remote image transfer or remote GitOps registration. Historical multi-cloud resources elsewhere in this repository are separate.
 
+Use [PRESENTER.md](PRESENTER.md) for the timed console walkthrough and the exact live ApplicationSet action. `verify-runtime.py` checks real guest readiness and console-credential matches without printing passwords; `verify-observability.py --require-candidates` queries the actual ACM backend and verifies pilot history.
+
 ## Workloads
 
 - `linux-vms-density`: six `rhel9-density-01`…`06` and six `rhel10-density-01`…`06`, from their corresponding local bootable DataSources. Each guest has 6 vCPU, a 1.5-CPU scheduling request and 2 GiB fully reserved guest RAM. Per-distribution topology spreading targets two of each OS per Boost worker.

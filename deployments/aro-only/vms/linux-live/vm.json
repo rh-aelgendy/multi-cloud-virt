@@ -54,7 +54,6 @@
         "nodeSelector": {
           "workload": "virt"
         },
-        "topologySpreadConstraints": [],
         "domain": {
           "cpu": {
             "cores": 2
