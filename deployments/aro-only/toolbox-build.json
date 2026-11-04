@@ -1,0 +1,49 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "image.openshift.io/v1",
+      "kind": "ImageStream",
+      "metadata": {
+        "name": "windows-factory",
+        "namespace": "image-factory"
+      }
+    },
+    {
+      "apiVersion": "build.openshift.io/v1",
+      "kind": "BuildConfig",
+      "metadata": {
+        "name": "windows-factory",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "runPolicy": "Serial",
+        "source": {
+          "type": "Dockerfile",
+          "dockerfile": "# Use an ose-cli image matching the build cluster. Pin images by digest before rehearsal.\nARG CLI_IMAGE=registry.redhat.io/openshift4/ose-cli:latest\nFROM ${CLI_IMAGE} AS cli\nFROM registry.access.redhat.com/ubi9/ubi:9.6\nRUN dnf install -y python3 ca-certificates && dnf clean all\nCOPY --from=cli /usr/bin/oc /usr/local/bin/oc\nENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1\nWORKDIR /tmp\nUSER 1001\n"
+        },
+        "strategy": {
+          "type": "Docker",
+          "dockerStrategy": {
+            "buildArgs": [
+              {
+                "name": "CLI_IMAGE",
+                "value": "registry.redhat.io/openshift4/ose-cli-rhel9:v4.22"
+              }
+            ]
+          }
+        },
+        "output": {
+          "to": {
+            "kind": "ImageStreamTag",
+            "name": "windows-factory:demo"
+          }
+        },
+        "triggers": [],
+        "successfulBuildsHistoryLimit": 2,
+        "failedBuildsHistoryLimit": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "apiVersion": "kubevirt.io/v1",
+  "kind": "VirtualMachine",
+  "metadata": {
+    "name": "rhel10-density-01",
+    "namespace": "linux-vms-density",
+    "labels": {
+      "demo": "aro-density",
+      "os-version": "rhel10",
+      "owner": "team-x"
+    },
+    "annotations": {
+      "demo.openshift.io/login-user": "demo"
+    }
+  },
+  "spec": {
+    "runStrategy": "RerunOnFailure",
+    "dataVolumeTemplates": [
+      {
+        "metadata": {
+          "name": "rhel10-density-01-root"
+        },
+        "spec": {
+          "sourceRef": {
+            "kind": "DataSource",
+            "name": "rhel10",
+            "namespace": "openshift-virtualization-os-images"
+          },
+          "storage": {
+            "storageClassName": "anf",
+            "accessModes": [
+              "ReadWriteMany"
+            ],
+            "volumeMode": "Filesystem",
+            "resources": {
+              "requests": {
+                "storage": "50Gi"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "rhel10-density-01",
+          "demo": "aro-density",
+          "os-version": "rhel10"
+        }
+      },
+      "spec": {
+        "hostname": "rhel10-density-01",
+        "nodeSelector": {
+          "workload": "virt"
+        },
+        "topologySpreadConstraints": [
+          {
+            "maxSkew": 1,
+            "topologyKey": "kubernetes.io/hostname",
+            "whenUnsatisfiable": "DoNotSchedule",
+            "labelSelector": {
+              "matchLabels": {
+                "demo": "aro-density",
+                "os-version": "rhel10"
+              }
+            }
+          }
+        ],
+        "domain": {
+          "cpu": {
+            "cores": 6
+          },
+          "memory": {
+            "guest": "2Gi"
+          },
+          "resources": {
+            "requests": {
+              "cpu": "1500m",
+              "memory": "2Gi"
+            }
+          },
+          "devices": {
+            "disks": [
+              {
+                "name": "root",
+                "disk": {
+                  "bus": "virtio"
+                }
+              },
+              {
+                "name": "cloudinit",
+                "disk": {
+                  "bus": "virtio"
+                }
+              }
+            ],
+            "interfaces": [
+              {
+                "name": "default",
+                "masquerade": {},
+                "model": "virtio"
+              }
+            ]
+          }
+        },
+        "networks": [
+          {
+            "name": "default",
+            "pod": {}
+          }
+        ],
+        "volumes": [
+          {
+            "name": "root",
+            "dataVolume": {
+              "name": "rhel10-density-01-root"
+            }
+          },
+          {
+            "name": "cloudinit",
+            "cloudInitNoCloud": {
+              "userData": "#cloud-config\nusers:\n- name: demo\n  groups: wheel\n  sudo: ALL=(ALL) NOPASSWD:ALL\n  shell: /bin/bash\n  lock_passwd: false\nwrite_files:\n- path: /opt/aro-demo/app.py\n  permissions: '0644'\n  content: |\n    import http.server,json,socket\n    class Handler(http.server.BaseHTTPRequestHandler):\n      def do_GET(self):\n        self.send_response(200)\n        self.send_header('Content-Type','application/json')\n        self.end_headers()\n        self.wfile.write(json.dumps({'hostname':socket.gethostname(),'os':open('/etc/os-release').read(),'demo':'ARO CPU overcommit','vcpus':6,'cpuRequest':1.5}).encode())\n    http.server.HTTPServer(('0.0.0.0',8080),Handler).serve_forever()\n- path: /etc/systemd/system/aro-demo.service\n  content: |\n    [Unit]\n    Description=ARO VM demo readiness\n    After=network-online.target\n    [Service]\n    ExecStart=/usr/bin/python3 /opt/aro-demo/app.py\n    Restart=always\n    [Install]\n    WantedBy=multi-user.target\nruncmd:\n- [systemctl, daemon-reload]\n- [systemctl, enable, --now, qemu-guest-agent]\n- [systemctl, enable, --now, aro-demo.service]\n"
+            }
+          }
+        ],
+        "accessCredentials": [
+          {
+            "userPassword": {
+              "source": {
+                "secret": {
+                  "secretName": "rhel10-density-01-login"
+                }
+              },
+              "propagationMethod": {
+                "qemuGuestAgent": {}
+              }
+            }
+          }
+        ],
+        "readinessProbe": {
+          "httpGet": {
+            "path": "/ready.json",
+            "port": 8080
+          },
+          "initialDelaySeconds": 30,
+          "periodSeconds": 10
+        }
+      }
+    }
+  }
+}

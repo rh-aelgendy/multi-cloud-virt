@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- rhel9-density-01.json
+- rhel9-density-02.json
+- rhel9-density-03.json
+- rhel9-density-04.json
+- rhel9-density-05.json
+- rhel9-density-06.json
+- rhel10-density-01.json
+- rhel10-density-02.json
+- rhel10-density-03.json
+- rhel10-density-04.json
+- rhel10-density-05.json
+- rhel10-density-06.json

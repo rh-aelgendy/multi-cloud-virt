@@ -1,0 +1,324 @@
+{
+  "apiVersion": "tekton.dev/v1",
+  "kind": "Pipeline",
+  "metadata": {
+    "name": "windows-server2022-golden-image",
+    "annotations": {
+      "tekton.dev/displayName": "Team X Windows Golden Image \u2014 ARO",
+      "demo.openshift.io/execution-cluster": "aro"
+    }
+  },
+  "spec": {
+    "description": "ARO-only Windows Server 2022 factory: persistent ISO, install, validate, Sysprep, local publication and finally VM cleanup.",
+    "params": [
+      {
+        "name": "toolbox-image",
+        "type": "string",
+        "default": "image-registry.openshift-image-registry.svc:5000/image-factory/windows-factory:demo"
+      },
+      {
+        "name": "build-id",
+        "type": "string"
+      },
+      {
+        "name": "version",
+        "type": "string",
+        "default": "v1.0.0"
+      },
+      {
+        "name": "iso-url",
+        "type": "string"
+      },
+      {
+        "name": "accept-eula",
+        "type": "string",
+        "default": "false"
+      },
+      {
+        "name": "storage-class",
+        "type": "string",
+        "default": "anf"
+      },
+      {
+        "name": "virtio-image",
+        "type": "string",
+        "default": "registry.redhat.io/container-native-virtualization/virtio-win-rhel9@sha256:9914bc4eeb31de5d2e9b3307f41795253db7f2de4b413f58504faf1dacecbcb4"
+      },
+      {
+        "name": "iso-already-prepared",
+        "type": "string",
+        "default": "false"
+      }
+    ],
+    "workspaces": [
+      {
+        "name": "artifacts"
+      }
+    ],
+    "tasks": [
+      {
+        "name": "prepare",
+        "taskRef": {
+          "name": "windows-factory-action"
+        },
+        "params": [
+          {
+            "name": "action",
+            "value": "prepare"
+          },
+          {
+            "name": "toolbox-image",
+            "value": "$(params.toolbox-image)"
+          },
+          {
+            "name": "build-id",
+            "value": "$(params.build-id)"
+          },
+          {
+            "name": "version",
+            "value": "$(params.version)"
+          },
+          {
+            "name": "iso-url",
+            "value": "$(params.iso-url)"
+          },
+          {
+            "name": "accept-eula",
+            "value": "$(params.accept-eula)"
+          },
+          {
+            "name": "storage-class",
+            "value": "$(params.storage-class)"
+          },
+          {
+            "name": "virtio-image",
+            "value": "$(params.virtio-image)"
+          }
+        ],
+        "workspaces": [
+          {
+            "name": "artifacts",
+            "workspace": "artifacts"
+          }
+        ],
+        "timeout": "50m"
+      },
+      {
+        "name": "modify-windows-iso-file",
+        "runAfter": [
+          "prepare"
+        ],
+        "taskRef": {
+          "name": "modify-windows-iso-file"
+        },
+        "params": [
+          {
+            "name": "pvcName",
+            "value": "server2022-install-media"
+          }
+        ],
+        "timeout": "40m",
+        "when": [
+          {
+            "input": "$(params.iso-already-prepared)",
+            "operator": "in",
+            "values": [
+              "false"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "install-and-validate",
+        "taskRef": {
+          "name": "windows-factory-action"
+        },
+        "params": [
+          {
+            "name": "action",
+            "value": "install"
+          },
+          {
+            "name": "toolbox-image",
+            "value": "$(params.toolbox-image)"
+          },
+          {
+            "name": "build-id",
+            "value": "$(params.build-id)"
+          },
+          {
+            "name": "version",
+            "value": "$(params.version)"
+          },
+          {
+            "name": "iso-url",
+            "value": "$(params.iso-url)"
+          },
+          {
+            "name": "accept-eula",
+            "value": "$(params.accept-eula)"
+          },
+          {
+            "name": "storage-class",
+            "value": "$(params.storage-class)"
+          },
+          {
+            "name": "virtio-image",
+            "value": "$(params.virtio-image)"
+          }
+        ],
+        "workspaces": [
+          {
+            "name": "artifacts",
+            "workspace": "artifacts"
+          }
+        ],
+        "runAfter": [
+          "modify-windows-iso-file"
+        ],
+        "timeout": "1h50m"
+      },
+      {
+        "name": "publish-local-image",
+        "taskRef": {
+          "name": "windows-factory-action"
+        },
+        "params": [
+          {
+            "name": "action",
+            "value": "publish"
+          },
+          {
+            "name": "toolbox-image",
+            "value": "$(params.toolbox-image)"
+          },
+          {
+            "name": "build-id",
+            "value": "$(params.build-id)"
+          },
+          {
+            "name": "version",
+            "value": "$(params.version)"
+          },
+          {
+            "name": "iso-url",
+            "value": "$(params.iso-url)"
+          },
+          {
+            "name": "accept-eula",
+            "value": "$(params.accept-eula)"
+          },
+          {
+            "name": "storage-class",
+            "value": "$(params.storage-class)"
+          },
+          {
+            "name": "virtio-image",
+            "value": "$(params.virtio-image)"
+          }
+        ],
+        "workspaces": [
+          {
+            "name": "artifacts",
+            "workspace": "artifacts"
+          }
+        ],
+        "runAfter": [
+          "install-and-validate"
+        ]
+      }
+    ],
+    "results": [
+      {
+        "name": "local-image",
+        "value": "$(tasks.publish-local-image.results.image-name)"
+      }
+    ],
+    "finally": [
+      {
+        "name": "cleanup-vm",
+        "when": [
+          {
+            "input": "$(tasks.install-and-validate.status)",
+            "operator": "in",
+            "values": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "taskRef": {
+          "name": "cleanup-vm"
+        },
+        "params": [
+          {
+            "name": "vmName",
+            "value": "$(params.build-id)"
+          },
+          {
+            "name": "stop",
+            "value": "false"
+          },
+          {
+            "name": "delete",
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "name": "cleanup-build-inputs",
+        "when": [
+          {
+            "input": "$(tasks.install-and-validate.status)",
+            "operator": "in",
+            "values": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "taskRef": {
+          "name": "windows-factory-action"
+        },
+        "params": [
+          {
+            "name": "action",
+            "value": "cleanup-inputs"
+          },
+          {
+            "name": "toolbox-image",
+            "value": "$(params.toolbox-image)"
+          },
+          {
+            "name": "build-id",
+            "value": "$(params.build-id)"
+          },
+          {
+            "name": "version",
+            "value": "$(params.version)"
+          },
+          {
+            "name": "iso-url",
+            "value": "$(params.iso-url)"
+          },
+          {
+            "name": "accept-eula",
+            "value": "$(params.accept-eula)"
+          },
+          {
+            "name": "storage-class",
+            "value": "$(params.storage-class)"
+          },
+          {
+            "name": "virtio-image",
+            "value": "$(params.virtio-image)"
+          }
+        ],
+        "workspaces": [
+          {
+            "name": "artifacts",
+            "workspace": "artifacts"
+          }
+        ]
+      }
+    ]
+  }
+}

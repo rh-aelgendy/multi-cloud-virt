@@ -1,0 +1,72 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "ApplicationSet",
+  "metadata": {
+    "name": "aro-live-vms",
+    "namespace": "openshift-gitops"
+  },
+  "spec": {
+    "goTemplate": true,
+    "goTemplateOptions": [
+      "missingkey=error"
+    ],
+    "generators": [
+      {
+        "list": {
+          "elements": [
+            {
+              "app": "aro-live-rhel9",
+              "path": "linux-live",
+              "namespace": "linux-vms-prod"
+            },
+            {
+              "app": "aro-live-win11",
+              "path": "windows-live",
+              "namespace": "windows-vms-vdi"
+            }
+          ]
+        }
+      }
+    ],
+    "template": {
+      "metadata": {
+        "name": "{{.app}}",
+        "finalizers": [
+          "resources-finalizer.argocd.argoproj.io"
+        ]
+      },
+      "spec": {
+        "project": "aro-virt-demo",
+        "source": {
+          "repoURL": "https://github.com/rh-aelgendy/multi-cloud-virt.git",
+          "targetRevision": "main",
+          "path": "deployments/aro-only/vms/{{.path}}"
+        },
+        "destination": {
+          "server": "https://kubernetes.default.svc",
+          "namespace": "{{.namespace}}"
+        },
+        "ignoreDifferences": [
+          {
+            "group": "kubevirt.io",
+            "kind": "VirtualMachine",
+            "jqPathExpressions": [
+              ".spec.template.spec.volumes[]? | select(.name == \"cloudinit\") | .cloudInitNoCloud.userData",
+              ".spec.template.spec.volumes[]? | select(.name == \"console-login-display\")"
+            ]
+          }
+        ],
+        "syncPolicy": {
+          "syncOptions": [
+            "RespectIgnoreDifferences=true"
+          ],
+          "automated": {
+            "enabled": true,
+            "prune": true,
+            "selfHeal": true
+          }
+        }
+      }
+    }
+  }
+}

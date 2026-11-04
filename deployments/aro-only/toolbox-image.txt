@@ -1,0 +1,1 @@
+image-registry.openshift-image-registry.svc:5000/image-factory/windows-factory@sha256:9c11816820b13306d59a9c7b9e6adf26d74dffcd52843be6a54c94e50a576225

@@ -1,0 +1,67 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "aro-demo-windows-cloner",
+        "namespace": "image-factory"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "cdi.kubevirt.io"
+          ],
+          "resources": [
+            "datavolumes/source"
+          ],
+          "verbs": [
+            "create"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "aro-demo-windows-cloner-windows-vms-vdi",
+        "namespace": "image-factory"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "aro-demo-windows-cloner"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "default",
+          "namespace": "windows-vms-vdi"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "aro-demo-windows-cloner-windows-vms-prod",
+        "namespace": "image-factory"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "aro-demo-windows-cloner"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "default",
+          "namespace": "windows-vms-prod"
+        }
+      ]
+    }
+  ]
+}

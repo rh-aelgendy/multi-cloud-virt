@@ -1,0 +1,47 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "winserver2022-demo-01",
+        "namespace": "windows-vms-prod"
+      },
+      "spec": {
+        "selector": {
+          "app": "winserver2022-demo-01"
+        },
+        "ports": [
+          {
+            "name": "http",
+            "port": 80,
+            "targetPort": 80
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "route.openshift.io/v1",
+      "kind": "Route",
+      "metadata": {
+        "name": "winserver2022-demo-01",
+        "namespace": "windows-vms-prod"
+      },
+      "spec": {
+        "to": {
+          "kind": "Service",
+          "name": "winserver2022-demo-01"
+        },
+        "port": {
+          "targetPort": "http"
+        },
+        "tls": {
+          "termination": "edge",
+          "insecureEdgeTerminationPolicy": "Redirect"
+        }
+      }
+    }
+  ]
+}

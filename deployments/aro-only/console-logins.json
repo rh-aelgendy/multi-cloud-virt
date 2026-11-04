@@ -1,0 +1,341 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "image-factory"
+      }
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "linux-vms-density"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "kubevirt.io"
+          ],
+          "resources": [
+            "virtualmachines"
+          ],
+          "verbs": [
+            "get",
+            "list",
+            "watch",
+            "patch"
+          ]
+        },
+        {
+          "apiGroups": [
+            ""
+          ],
+          "resources": [
+            "secrets"
+          ],
+          "resourceNames": [
+            "rhel9-density-01-login",
+            "rhel9-density-02-login",
+            "rhel9-density-03-login",
+            "rhel9-density-04-login",
+            "rhel9-density-05-login",
+            "rhel9-density-06-login",
+            "rhel10-density-01-login",
+            "rhel10-density-02-login",
+            "rhel10-density-03-login",
+            "rhel10-density-04-login",
+            "rhel10-density-05-login",
+            "rhel10-density-06-login"
+          ],
+          "verbs": [
+            "get"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "linux-vms-density"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "demo-console-logins"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "demo-console-logins",
+          "namespace": "image-factory"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "linux-vms-prod"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "kubevirt.io"
+          ],
+          "resources": [
+            "virtualmachines"
+          ],
+          "verbs": [
+            "get",
+            "list",
+            "watch",
+            "patch"
+          ]
+        },
+        {
+          "apiGroups": [
+            ""
+          ],
+          "resources": [
+            "secrets"
+          ],
+          "resourceNames": [
+            "rhel9-gitops-01-login"
+          ],
+          "verbs": [
+            "get"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "linux-vms-prod"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "demo-console-logins"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "demo-console-logins",
+          "namespace": "image-factory"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "windows-vms-vdi"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "kubevirt.io"
+          ],
+          "resources": [
+            "virtualmachines"
+          ],
+          "verbs": [
+            "get",
+            "list",
+            "watch",
+            "patch"
+          ]
+        },
+        {
+          "apiGroups": [
+            ""
+          ],
+          "resources": [
+            "secrets"
+          ],
+          "resourceNames": [
+            "win11-dev-01-answer",
+            "win11-gitops-01-answer"
+          ],
+          "verbs": [
+            "get"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "windows-vms-vdi"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "demo-console-logins"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "demo-console-logins",
+          "namespace": "image-factory"
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "windows-vms-prod"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "kubevirt.io"
+          ],
+          "resources": [
+            "virtualmachines"
+          ],
+          "verbs": [
+            "get",
+            "list",
+            "watch",
+            "patch"
+          ]
+        },
+        {
+          "apiGroups": [
+            ""
+          ],
+          "resources": [
+            "secrets"
+          ],
+          "resourceNames": [
+            "winserver2022-demo-01-answer"
+          ],
+          "verbs": [
+            "get"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "windows-vms-prod"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "demo-console-logins"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "demo-console-logins",
+          "namespace": "image-factory"
+        }
+      ]
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "image-factory"
+      },
+      "data": {
+        "controller.py": "\"\"\"Lab-only display reconciliation: named login Secrets -> approved live VM fields.\nPasswords are intentionally readable to VM readers, per demo approval. Never log them.\n\"\"\"\nimport base64,json,re,subprocess,time\nNAMESPACES=['linux-vms-density','linux-vms-prod','windows-vms-vdi','windows-vms-prod']\ndef oc(*args,obj=None):\n p=subprocess.run(['oc',*args],input=json.dumps(obj) if obj is not None else None,capture_output=True,text=True,timeout=30)\n if p.returncode:raise RuntimeError('Kubernetes request failed (details withheld)')\n return p.stdout\n\ndef reconcile(vm):\n ns=vm['metadata']['namespace'];name=vm['metadata']['name'];spec=vm['spec']['template']['spec'];volumes=spec['volumes']\n if not re.fullmatch(r'(rhel(?:9|10)-density-0[1-6]|rhel9-gitops-01|win11-dev-01|win11-gitops-01|winserver2022-demo-01)',name):return\n secret=next((v['sysprep']['secret']['name'] for v in volumes if 'sysprep' in v),None);username='demo';key='password'\n if secret is None:\n  secret=next((a['userPassword']['source']['secret']['secretName'] for a in spec.get('accessCredentials',[]) if 'userPassword' in a),None);key='demo'\n if secret is None:return\n raw=oc('get','secret',secret,'-n',ns,'--ignore-not-found','-o','json')\n if not raw:return\n data=json.loads(raw)['data'];password=base64.b64decode(data[key]).decode()\n if 'username' in data:username=base64.b64decode(data['username']).decode()\n source=next((v.get('cloudInitNoCloud',v.get('cloudInitConfigDrive')) for v in volumes if 'cloudInitNoCloud' in v or 'cloudInitConfigDrive' in v),None)\n if source is None:\n  source={'userData':'#cloud-config\\n'};volumes.append({'name':'console-login-display','cloudInitNoCloud':source})\n original=source.get('userData','#cloud-config\\n')\n if '\\nuser: '+json.dumps(username)+'\\npassword: '+json.dumps(password)+'\\n' in original:return\n text=re.sub(r'^(user|password):[^\\n]*\\n?','',original,flags=re.MULTILINE).rstrip()+'\\n'\n if not re.search(r'^chpasswd:',text,re.MULTILINE):text+='chpasswd:\\n  expire: false\\n'\n source['userData']=text+'user: '+json.dumps(username)+'\\npassword: '+json.dumps(password)+'\\n'\n patch=[{'op':'test','path':'/metadata/resourceVersion','value':vm['metadata']['resourceVersion']},{'op':'replace','path':'/spec/template/spec/volumes','value':volumes}]\n oc('patch','vm',name,'-n',ns,'--type=json','--patch-file=/dev/stdin',obj=patch)\n print('Synchronized console display: '+ns+'/'+name,flush=True)\nwhile True:\n for ns in NAMESPACES:\n  try:\n   for vm in json.loads(oc('get','vm','-n',ns,'-o','json'))['items']:\n    try:reconcile(vm)\n    except Exception:print('Credential display reconcile deferred: '+ns+'/'+vm['metadata']['name'],flush=True)\n  except Exception:print('Namespace reconcile deferred: '+ns,flush=True)\n time.sleep(15)\n"
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "demo-console-logins",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "demo-console-logins"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "demo-console-logins"
+            }
+          },
+          "spec": {
+            "serviceAccountName": "demo-console-logins",
+            "containers": [
+              {
+                "name": "controller",
+                "image": "image-registry.openshift-image-registry.svc:5000/image-factory/windows-factory@sha256:9c11816820b13306d59a9c7b9e6adf26d74dffcd52843be6a54c94e50a576225",
+                "command": [
+                  "python3",
+                  "/opt/controller/controller.py"
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "50m",
+                    "memory": "64Mi"
+                  },
+                  "limits": {
+                    "memory": "192Mi"
+                  }
+                },
+                "securityContext": {
+                  "runAsNonRoot": true,
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  },
+                  "seccompProfile": {
+                    "type": "RuntimeDefault"
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "source",
+                    "mountPath": "/opt/controller",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "source",
+                "configMap": {
+                  "name": "demo-console-logins"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "spec": {
+    "deployment": {
+      "nodePlacements": {
+        "workload": {
+          "nodeSelector": {
+            "workload": "virt"
+          }
+        }
+      }
+    }
+  }
+}

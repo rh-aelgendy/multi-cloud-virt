@@ -1,0 +1,1386 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "data": {
+        "base-autounattend.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- Windows 11 x64. Select the edition supplied in the ARO PipelineRun. -->\n<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\">\n  <settings pass=\"windowsPE\">\n    <component name=\"Microsoft-Windows-PnpCustomizationsWinPE\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n      <DriverPaths>\n        <PathAndCredentials wcm:action=\"add\" wcm:keyValue=\"1\"><Path>E:\\viostor\\w11\\amd64</Path></PathAndCredentials>\n        <PathAndCredentials wcm:action=\"add\" wcm:keyValue=\"2\"><Path>E:\\NetKVM\\w11\\amd64</Path></PathAndCredentials>\n      </DriverPaths>\n    </component>\n    <component name=\"Microsoft-Windows-International-Core-WinPE\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n      <SetupUILanguage><UILanguage>en-US</UILanguage></SetupUILanguage>\n      <InputLocale>en-US</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale>\n    </component>\n    <component name=\"Microsoft-Windows-Setup\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n      <UserData><AcceptEula>false</AcceptEula><ProductKey><Key/></ProductKey></UserData>\n      <DiskConfiguration><Disk wcm:action=\"add\"><DiskID>0</DiskID><WillWipeDisk>true</WillWipeDisk>\n        <CreatePartitions>\n          <CreatePartition wcm:action=\"add\"><Order>1</Order><Type>EFI</Type><Size>260</Size></CreatePartition>\n          <CreatePartition wcm:action=\"add\"><Order>2</Order><Type>MSR</Type><Size>16</Size></CreatePartition>\n          <CreatePartition wcm:action=\"add\"><Order>3</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>\n        </CreatePartitions>\n        <ModifyPartitions>\n          <ModifyPartition wcm:action=\"add\"><Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format><Label>System</Label></ModifyPartition>\n          <ModifyPartition wcm:action=\"add\"><Order>2</Order><PartitionID>2</PartitionID></ModifyPartition>\n          <ModifyPartition wcm:action=\"add\"><Order>3</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Label>Windows</Label><Letter>C</Letter></ModifyPartition>\n        </ModifyPartitions>\n      </Disk></DiskConfiguration>\n      <ImageInstall><OSImage>\n        <InstallFrom><MetaData wcm:action=\"add\"><Key>/IMAGE/NAME</Key><Value>@EDITION@</Value></MetaData></InstallFrom>\n        <InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo>\n      </OSImage></ImageInstall>\n    </component>\n  </settings>\n  <settings pass=\"oobeSystem\">\n    <component name=\"Microsoft-Windows-Deployment\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\"><Reseal><Mode>Audit</Mode></Reseal></component>\n  </settings>\n  <settings pass=\"auditUser\">\n    <component name=\"Microsoft-Windows-Deployment\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n      <RunSynchronous><RunSynchronousCommand wcm:action=\"add\"><Order>1</Order><Path>PowerShell -ExecutionPolicy Bypass -NoProfile F:\\customize.ps1</Path><Description>Install Windows 11 base and guest tools</Description></RunSynchronousCommand></RunSynchronous>\n      <!-- Script generalizes only after tests pass. -->\n    </component>\n  </settings>\n</unattend>\n",
+        "customize-unattend.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<unattend xmlns=\"urn:schemas-microsoft-com:unattend\" xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\">\n  <settings pass=\"oobeSystem\">\n    <component name=\"Microsoft-Windows-Deployment\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\"><Reseal><Mode>Audit</Mode></Reseal></component>\n  </settings>\n  <settings pass=\"auditUser\">\n    <component name=\"Microsoft-Windows-Deployment\" processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\">\n      <RunSynchronous><RunSynchronousCommand wcm:action=\"add\"><Order>1</Order><Path>PowerShell -ExecutionPolicy Bypass -NoProfile D:\\customize.ps1</Path><Description>Customize Team X developer image</Description></RunSynchronousCommand></RunSynchronous>\n      <!-- Script generalizes only after tests pass. -->\n    </component>\n  </settings>\n</unattend>\n",
+        "customize.ps1": "$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n$mode = '@MODE@'\n$version = '@IMAGE_VERSION@'\n$mutex = New-Object System.Threading.Mutex($false, 'Global\\Win11ImageFactory')\nif (-not $mutex.WaitOne(0)) { exit 0 }\n$root = 'C:\\ImageFactory'\nNew-Item $root -ItemType Directory -Force | Out-Null\nStart-Transcript -Path \"$root\\build.log\" -Append\ntry {\n    $os = (Get-CimInstance Win32_OperatingSystem).Caption\n    if ($os -notmatch 'Windows 11') { throw \"Expected Windows 11, got $os\" }\n    Copy-Item $PSCommandPath \"$root\\resume.ps1\" -Force -ErrorAction SilentlyContinue\n    $action = New-ScheduledTaskAction -Execute PowerShell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\\ImageFactory\\resume.ps1'\n    Register-ScheduledTask Win11ImageFactory -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -User SYSTEM -RunLevel Highest -Force | Out-Null\n    $restart = $false\n    if (-not (Test-Path \"$root\\tools-installed\")) {\n        $drive = Get-PSDrive -PSProvider FileSystem | Where-Object { Test-Path (Join-Path $_.Root 'virtio-win-gt-x64.msi') } | Select-Object -First 1\n        if (-not $drive) { throw 'VirtIO driver CD is missing' }\n        foreach ($relative in @('virtio-win-gt-x64.msi', 'guest-agent\\qemu-ga-x86_64.msi')) {\n            $msi = Join-Path $drive.Root $relative\n            $p = Start-Process msiexec.exe -ArgumentList \"/i `\"$msi`\" /qn /norestart\" -Wait -PassThru\n            if ($p.ExitCode -notin @(0,3010)) { throw \"Guest tools install failed: $($p.ExitCode)\" }\n            if ($p.ExitCode -eq 3010) { $restart = $true }\n        }\n        New-Item \"$root\\tools-installed\" -ItemType File -Force | Out-Null\n    }\n    if ($restart) {\n        Stop-Transcript\n        Restart-Computer -Force\n        while ($true) { Start-Sleep 60 }\n    }\n    Set-Service QEMU-GA -StartupType Automatic\n    Start-Service QEMU-GA\n    if ((Get-Service QEMU-GA).Status -ne 'Running') { throw 'QEMU guest agent is not running' }\n    $checks = @('windows11','virtio-tools','guest-agent')\n    if ($mode -eq 'developer') {\n        $setup = \"$root\\VSCodeSetup.exe\"\n        Invoke-WebRequest -Uri '@VSCODE_URL@' -OutFile $setup -UseBasicParsing\n        if ((Get-FileHash $setup -Algorithm SHA256).Hash.ToLower() -ne '@VSCODE_SHA256@') { throw 'VS Code checksum mismatch' }\n        $signature = Get-AuthenticodeSignature $setup\n        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'VS Code signature is not valid Microsoft code' }\n        $p = Start-Process $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode,addcontextmenufiles,addcontextmenufolders,addtopath' -Wait -PassThru\n        if ($p.ExitCode -ne 0) { throw \"VS Code install failed: $($p.ExitCode)\" }\n        $code = \"$env:ProgramFiles\\Microsoft VS Code\\Code.exe\"\n        if (-not (Test-Path $code)) { throw 'VS Code system installation not found' }\n        if ((Get-Item $code).VersionInfo.ProductVersion -notlike '@VSCODE_VERSION@*') { throw 'Unexpected VS Code version' }\n        $cliVersion = & \"$env:ProgramFiles\\Microsoft VS Code\\bin\\code.cmd\" --version\n        if ($LASTEXITCODE -ne 0 -or $cliVersion[0].Trim() -ne '@VSCODE_VERSION@') { throw 'VS Code CLI validation failed' }\n        $workspace = 'C:\\TeamX\\workspace'\n        $desktop = 'C:\\Users\\Public\\Desktop\\Team X Developer Desktop'\n        New-Item $workspace,$desktop -ItemType Directory -Force | Out-Null\n        @'\n# Team X developer desktop\n\nBuilt automatically on Azure Red Hat OpenShift using Tekton and OpenShift Virtualization.\n\nIncluded: Microsoft VS Code (system installation), VirtIO drivers and QEMU guest agent.\nOpen hello.ps1 in VS Code, then run this in its terminal:\n\n    PowerShell -NoProfile -ExecutionPolicy Bypass -File C:\\TeamX\\workspace\\hello.ps1\nThis workspace is part of the versioned golden image, so every VM starts consistently.\n'@ | Set-Content \"$workspace\\README.md\" -Encoding UTF8\n        & icacls.exe $workspace /grant '*S-1-5-32-545:(OI)(CI)M' /T | Out-Null\n        if ($LASTEXITCODE -ne 0) { throw 'Workspace permissions could not be configured' }\n        'Write-Host \"Hello from Team X!\" -ForegroundColor Cyan; Get-CimInstance Win32_OperatingSystem | Select-Object CSName,Caption,Version,BuildNumber' | Set-Content \"$workspace\\hello.ps1\" -Encoding UTF8\n        $info = @{ team='team-x'; platform='ARO'; os=$os; imageVersion=$version; vscodeVersion='@VSCODE_VERSION@'; builtAt=(Get-Date).ToUniversalTime().ToString('o') }\n        $info | ConvertTo-Json | Set-Content C:\\TeamX\\image.json -Encoding UTF8\n        \"<html><head><title>Team X Developer Desktop</title></head><body style='font:22px Segoe UI;padding:40px;background:#112233;color:white'><h1>Team X Developer Desktop</h1><p>Built on ARO using Tekton</p><p>Windows 11 + VS Code @VSCODE_VERSION@ + VirtIO/QEMU tools</p><p>Golden image: $version</p><p>Open the Team X workspace shortcut to inspect README.md and hello.ps1.</p></body></html>\" | Set-Content \"$desktop\\Welcome.html\" -Encoding UTF8\n        $shell = New-Object -ComObject WScript.Shell\n        $link = $shell.CreateShortcut('C:\\Users\\Public\\Desktop\\Team X - VS Code.lnk')\n        $link.TargetPath = $code\n        $link.Arguments = 'C:\\TeamX\\workspace'\n        $link.WorkingDirectory = $workspace\n        $link.Save()\n        if (-not (Test-Path \"$workspace\\hello.ps1\") -or -not (Test-Path 'C:\\Users\\Public\\Desktop\\Team X - VS Code.lnk')) { throw 'Desktop customization is incomplete' }\n        $checks += @('vscode-system-install','vscode-cli','sample-project','desktop-shortcuts')\n        Remove-Item $setup\n    }\n    if ((Get-BitLockerVolume -MountPoint C:).VolumeStatus -ne 'FullyDecrypted') { throw 'Golden disks must be fully decrypted before Sysprep and cloning' }\n    $result = @{ passed=$true; mode=$mode; version=$version; os=$os; checks=$checks }\n    if ($mode -eq 'developer') { $result.vscodeVersion='@VSCODE_VERSION@'; $result.workspace='C:\\TeamX\\workspace'; $result.desktopShortcut='Team X - VS Code' }\n    $json = $result | ConvertTo-Json -Depth 4\n    $json | Set-Content \"$root\\validation.json\" -Encoding UTF8\n    New-NetFirewallRule -DisplayName 'Temporary Image Factory Validation' -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow | Out-Null\n    $listener = New-Object System.Net.HttpListener\n    $listener.Prefixes.Add('http://+:8080/')\n    $listener.Start()\n    # Keep validation readable while the Tekton task captures it and the guest-agent condition.\n    $deadline = (Get-Date).AddMinutes(3)\n    while ((Get-Date) -lt $deadline) {\n        $pending = $listener.BeginGetContext($null,$null)\n        while (-not $pending.AsyncWaitHandle.WaitOne(1000) -and (Get-Date) -lt $deadline) {}\n        if ($pending.IsCompleted) {\n            $request = $listener.EndGetContext($pending)\n            $bytes = [Text.Encoding]::UTF8.GetBytes($json)\n            $request.Response.ContentType = 'application/json'\n            $request.Response.ContentLength64 = $bytes.Length\n            $request.Response.OutputStream.Write($bytes,0,$bytes.Length)\n            $request.Response.Close()\n        }\n    }\n    $listener.Stop()\n    Remove-NetFirewallRule -DisplayName 'Temporary Image Factory Validation'\n    Unregister-ScheduledTask Win11ImageFactory -Confirm:$false\n    Remove-Item \"$root\\resume.ps1\" -Force\n    Remove-Item C:\\Windows\\Panther\\unattend.xml,C:\\Windows\\Panther\\Unattend\\unattend.xml -Force -ErrorAction SilentlyContinue\n    $answer = Get-PSDrive -PSProvider FileSystem | Where-Object { Test-Path (Join-Path $_.Root 'customize.ps1') } | Select-Object -First 1\n    if ($answer) {\n        (New-Object -ComObject Shell.Application).NameSpace(17).ParseName($answer.Name+':').InvokeVerb('Eject')\n        Start-Sleep 5\n        if (Test-Path (Join-Path $answer.Root 'customize.ps1')) { throw 'Answer CD did not eject' }\n    }\n    Stop-Transcript\n    $p = Start-Process C:\\Windows\\System32\\Sysprep\\Sysprep.exe -ArgumentList '/generalize /oobe /shutdown /mode:vm' -Wait -PassThru\n    if ($p.ExitCode -ne 0) { throw \"Sysprep failed: $($p.ExitCode)\" }\n    while ($true) { Start-Sleep 60 }\n} catch {\n    $_ | Out-String | Set-Content \"$root\\FAILED.txt\"\n    Write-Error $_ -ErrorAction Continue\n    # Leave failed builders running for inspection; do not publish failure as shutdown success.\n    while ($true) { Start-Sleep 60 }\n}\n",
+        "image-controller.py": "\"\"\"ARO-only Windows 11 preparation, guest validation and temporary input cleanup.\"\"\"\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport sys\nimport time\nimport urllib.request\nfrom xml.sax.saxutils import escape\n\nNS = os.environ['NAMESPACE']\nBUILD = os.environ['BUILD_ID']\nIMAGE = os.environ['IMAGE_NAME']\nVERSION = os.environ['IMAGE_VERSION']\nMODE = os.environ['MODE']\n\n\ndef oc(*args, obj=None):\n    return subprocess.run(['oc', '-n', NS, *args], input=json.dumps(obj) if obj is not None else None,\n                          text=True, capture_output=True, check=True, timeout=90).stdout\n\n\ndef get(kind, name):\n    data = oc('get', kind, name, '--ignore-not-found', '-o', 'json')\n    return json.loads(data) if data.strip() else None\n\n\ndef create(kind, api, name, **fields):\n    obj = {'apiVersion': api, 'kind': kind, 'metadata': {'name': name, 'namespace': NS,\n           'labels': {'demo': 'windows11-developer', 'image-version': VERSION}}, **fields}\n    oc('create', '-f', '-', obj=obj)\n\n\ndef wait(check, timeout=5400):\n    deadline = time.monotonic() + timeout\n    while time.monotonic() < deadline:\n        result = check()\n        if result:\n            return result\n        time.sleep(5)\n    raise TimeoutError('Windows 11 image operation timed out')\n\n\ndef prepare():\n    if os.environ['ACCEPT_EULA'] != 'true':\n        raise ValueError('Accept the applicable Microsoft license terms before running this pipeline')\n    for name in (BUILD, IMAGE):\n        if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,50}', name):\n            raise ValueError('Use a short lowercase Kubernetes resource name')\n    if not re.fullmatch(r'v[0-9]+\\.[0-9]+\\.[0-9]+', VERSION):\n        raise ValueError('Use an image version such as v1.0.0')\n    if MODE not in ('base', 'developer'):\n        raise ValueError('Invalid image mode')\n    if any(get(k, n) for k, n in [('vm', BUILD), ('dv', BUILD+'-root'), ('datasource', IMAGE)]):\n        raise ValueError('Build/output already exists; use a fresh build ID and image name')\n    if MODE == 'developer':\n        source = get('datasource', os.environ['SOURCE_IMAGE'])\n        if not source or not any(c['type'] == 'Ready' and c['status'] == 'True' for c in source.get('status', {}).get('conditions', [])):\n            raise ValueError('Source Windows 11 DataSource must be ready')\n        if source['metadata'].get('labels', {}).get('demo.openshift.io/os') != 'windows11':\n            raise ValueError('Source must be a validated Windows 11 base image')\n    software = json.loads(Path('/opt/source/software.json').read_text())\n    script = Path('/opt/source/customize.ps1').read_text()\n    for key, value in {'@MODE@': MODE, '@IMAGE_VERSION@': VERSION, '@VSCODE_URL@': software['url'],\n                       '@VSCODE_SHA256@': software['sha256hash'], '@VSCODE_VERSION@': software['productVersion']}.items():\n        script = script.replace(key, value)\n    xml = Path('/opt/source/base-autounattend.xml' if MODE == 'base' else '/opt/source/customize-unattend.xml').read_text()\n    xml = xml.replace('@EDITION@', escape(os.environ['WINDOWS_EDITION'])).replace('<AcceptEula>false</AcceptEula>', '<AcceptEula>true</AcceptEula>')\n    key = 'autounattend.xml' if MODE == 'base' else 'unattend.xml'\n    create('ConfigMap', 'v1', BUILD+'-answer', data={key: xml, 'customize.ps1': script})\n    if MODE == 'base':\n        url = os.environ['ISO_URL']\n        iso_name = os.environ['ISO_DV_NAME']\n        media = get('dv', iso_name)\n        if media:\n            if media['metadata'].get('labels', {}).get('demo') != 'windows11-developer':\n                raise ValueError('Reuse only Windows 11 media imported by this pipeline')\n            if url and media['spec'].get('source', {}).get('http', {}).get('url') != url:\n                raise ValueError('Existing ISO media has a different source URL; choose a new ISO DataVolume name')\n        elif not url.startswith('https://') or 'REPLACE' in url:\n            raise ValueError('Supply a Windows 11 ISO HTTPS URL, or reuse already imported ISO media')\n        storage = {'storageClassName': 'anf', 'accessModes': ['ReadWriteMany'], 'volumeMode': 'Filesystem',\n                   'resources': {'requests': {'storage': '80Gi'}}}\n        create('DataVolume', 'cdi.kubevirt.io/v1beta1', BUILD+'-root', spec={'source': {'blank': {}}, 'storage': storage})\n        storage = {**storage, 'resources': {'requests': {'storage': '10Gi'}}}\n        if not media:\n            create('DataVolume', 'cdi.kubevirt.io/v1beta1', iso_name, spec={'source': {'http': {'url': url}}, 'storage': storage})\n        def imported():\n            phase = (get('dv', iso_name) or {}).get('status', {}).get('phase')\n            if phase == 'Failed':\n                raise RuntimeError('ISO import failed')\n            return phase == 'Succeeded'\n        wait(imported, 3600)\n    print('Prepared '+MODE+' image build on ARO', flush=True)\n\n\ndef validate():\n    create('Service', 'v1', BUILD, spec={'selector': {'image-builder': BUILD},\n           'ports': [{'name': 'validation', 'port': 8080, 'targetPort': 8080}]})\n    def evidence():\n        vmi = get('vmi', BUILD)\n        if (vmi or {}).get('status', {}).get('phase') in ('Failed', 'Succeeded'):\n            raise RuntimeError('Builder stopped before validation evidence was captured')\n        try:\n            with urllib.request.urlopen('http://'+BUILD+':8080/validation.json', timeout=5) as response:\n                result = json.loads(response.read().decode('utf-8-sig'))\n        except (OSError, ValueError):\n            return None\n        expected = {'windows11', 'virtio-tools', 'guest-agent'}\n        if MODE == 'developer':\n            expected.update({'vscode-system-install', 'vscode-cli', 'sample-project', 'desktop-shortcuts'})\n        if (result.get('passed') is not True or result.get('version') != VERSION or result.get('mode') != MODE\n                or set(result.get('checks', [])) != expected):\n            raise RuntimeError('Guest validation failed')\n        if not any(c['type'] == 'AgentConnected' and c['status'] == 'True' for c in vmi.get('status', {}).get('conditions', [])):\n            return None\n        return result\n    result = wait(evidence)\n    create('ConfigMap', 'v1', IMAGE+'-evidence', data={'validation.json': json.dumps(result, indent=2)})\n    print(json.dumps(result), flush=True)\n\n\ndef cleanup_inputs():\n    # Per-build inputs only: published disks, DataSources and evidence persist.\n    oc('delete', 'configmap', BUILD+'-answer', '--ignore-not-found')\n    oc('delete', 'service', BUILD, '--ignore-not-found')\n    print('Removed temporary build inputs; retained golden disk and evidence', flush=True)\n\n\nif __name__ == '__main__':\n    {'prepare': prepare, 'validate': validate, 'cleanup-inputs': cleanup_inputs}[sys.argv[1]]()\n",
+        "software.json": "{\n  \"url\": \"https://vscode.download.prss.microsoft.com/dbazure/download/stable/7baac39ec3ca969dab74ac12c097f6a486e46593/VSCodeSetup-x64-1.141.1.exe\",\n  \"name\": \"1.141.1\",\n  \"version\": \"7baac39ec3ca969dab74ac12c097f6a486e46593\",\n  \"productVersion\": \"1.141.1\",\n  \"hash\": \"52872e893bdf6fdc4b3dc3767ffa678b084223c9\",\n  \"timestamp\": 1791832122788,\n  \"sha256hash\": \"f33252885b430d64d5af3a0bde8d23b7856238966f733cd2c481fda34860063a\",\n  \"supportsFastUpdate\": true,\n  \"notes\": \"7baac39ec3ca969dab74ac12c097f6a486e46593\"\n}\n"
+      },
+      "kind": "ConfigMap",
+      "metadata": {
+        "name": "windows11-dev-source",
+        "namespace": "image-factory"
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Pipeline",
+      "metadata": {
+        "annotations": {
+          "demo.openshift.io/execution-cluster": "aro",
+          "tekton.dev/displayName": "Windows 11 base image \u2014 ARO only"
+        },
+        "name": "windows11-base-image",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "description": "ARO-only Windows 11 image workflow based on KubeVirt windows-customize v0.26.0. Local PVCs; no DR transfer.",
+        "finally": [
+          {
+            "name": "cleanup-vm",
+            "params": [
+              {
+                "name": "vmName",
+                "value": "$(tasks.create-builder.results.name)"
+              },
+              {
+                "name": "vmNamespace",
+                "value": "$(tasks.create-builder.results.namespace)"
+              },
+              {
+                "name": "stop",
+                "value": "false"
+              },
+              {
+                "name": "delete",
+                "value": "true"
+              }
+            ],
+            "taskRef": {
+              "name": "cleanup-vm"
+            },
+            "timeout": "10m",
+            "when": [
+              {
+                "input": "$(tasks.create-builder.status)",
+                "operator": "in",
+                "values": [
+                  "Succeeded"
+                ]
+              }
+            ]
+          },
+          {
+            "name": "cleanup-build-inputs",
+            "params": [
+              {
+                "name": "action",
+                "value": "cleanup-inputs"
+              },
+              {
+                "name": "build-id",
+                "value": "$(params.build-id)"
+              }
+            ],
+            "taskRef": {
+              "name": "windows11-image-action"
+            },
+            "when": [
+              {
+                "input": "$(tasks.create-builder.status)",
+                "operator": "in",
+                "values": [
+                  "Succeeded"
+                ]
+              }
+            ]
+          }
+        ],
+        "params": [
+          {
+            "default": "win11-base-build6",
+            "name": "build-id",
+            "type": "string"
+          },
+          {
+            "default": "win11-base-v1-2-0",
+            "name": "image-name",
+            "type": "string"
+          },
+          {
+            "default": "v1.2.0",
+            "name": "image-version",
+            "type": "string"
+          },
+          {
+            "default": "win11-base-v1-2-0",
+            "name": "source-image",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "name": "iso-url",
+            "type": "string"
+          },
+          {
+            "default": "win11-pro-install-media",
+            "name": "iso-dv-name",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Set true only for media successfully processed by modify-windows-iso-file.",
+            "name": "iso-already-prepared",
+            "type": "string"
+          },
+          {
+            "default": "Windows 11 Pro",
+            "name": "windows-edition",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "name": "accept-eula",
+            "type": "string"
+          }
+        ],
+        "results": [
+          {
+            "name": "golden-image",
+            "value": "$(tasks.publish-local-golden-image.results.name)"
+          }
+        ],
+        "tasks": [
+          {
+            "name": "prepare-media",
+            "params": [
+              {
+                "name": "action",
+                "value": "prepare"
+              },
+              {
+                "name": "mode",
+                "value": "base"
+              },
+              {
+                "name": "build-id",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "image-name",
+                "value": "$(params.image-name)"
+              },
+              {
+                "name": "image-version",
+                "value": "$(params.image-version)"
+              },
+              {
+                "name": "source-image",
+                "value": "$(params.source-image)"
+              },
+              {
+                "name": "iso-url",
+                "value": "$(params.iso-url)"
+              },
+              {
+                "name": "iso-dv-name",
+                "value": "$(params.iso-dv-name)"
+              },
+              {
+                "name": "windows-edition",
+                "value": "$(params.windows-edition)"
+              },
+              {
+                "name": "accept-eula",
+                "value": "$(params.accept-eula)"
+              }
+            ],
+            "taskRef": {
+              "name": "windows11-image-action"
+            },
+            "timeout": "1h30m"
+          },
+          {
+            "name": "modify-windows-iso-file",
+            "params": [
+              {
+                "name": "pvcName",
+                "value": "$(params.iso-dv-name)"
+              }
+            ],
+            "runAfter": [
+              "prepare-media"
+            ],
+            "taskRef": {
+              "name": "modify-windows-iso-file"
+            },
+            "timeout": "40m",
+            "when": [
+              {
+                "input": "$(params.iso-already-prepared)",
+                "operator": "in",
+                "values": [
+                  "false"
+                ]
+              }
+            ]
+          },
+          {
+            "name": "create-builder",
+            "params": [
+              {
+                "name": "manifest",
+                "value": "{\n  \"apiVersion\": \"kubevirt.io/v1\",\n  \"kind\": \"VirtualMachine\",\n  \"metadata\": {\n    \"name\": \"$(params.build-id)\",\n    \"labels\": {\n      \"demo\": \"windows11-developer\"\n    }\n  },\n  \"spec\": {\n    \"runStrategy\": \"RerunOnFailure\",\n    \"preference\": {\n      \"kind\": \"VirtualMachineClusterPreference\",\n      \"name\": \"windows.11.virtio\"\n    },\n    \"template\": {\n      \"metadata\": {\n        \"labels\": {\n          \"image-builder\": \"$(params.build-id)\"\n        }\n      },\n      \"spec\": {\n        \"nodeSelector\": {\n          \"workload\": \"virt\"\n        },\n        \"terminationGracePeriodSeconds\": 120,\n        \"domain\": {\n          \"cpu\": {\n            \"sockets\": 2,\n            \"cores\": 2,\n            \"threads\": 1\n          },\n          \"resources\": {\n            \"requests\": {\n              \"memory\": \"8Gi\", \"cpu\": \"2\"\n            }\n          },\n          \"machine\": {\n            \"type\": \"q35\"\n          },\n          \"firmware\": {\n            \"bootloader\": {\n              \"efi\": {\n                \"secureBoot\": true,\n                \"persistent\": true\n              }\n            }\n          },\n          \"features\": {\n            \"smm\": {\n              \"enabled\": true\n            }\n          },\n          \"devices\": {\n            \"tpm\": {\n              \"persistent\": true\n            },\n            \"disks\": [\n              {\n                \"name\": \"root\",\n                \"bootOrder\": 1,\n                \"disk\": {\n                  \"bus\": \"virtio\"\n                }\n              },\n              {\n                \"name\": \"install\",\n                \"bootOrder\": 2,\n                \"cdrom\": {\n                  \"bus\": \"sata\"\n                }\n              },\n              {\n                \"name\": \"drivers\",\n                \"cdrom\": {\n                  \"bus\": \"sata\"\n                }\n              },\n              {\n                \"name\": \"answer\",\n                \"cdrom\": {\n                  \"bus\": \"sata\"\n                }\n              }\n            ],\n            \"interfaces\": [\n              {\n                \"name\": \"default\",\n                \"model\": \"virtio\",\n                \"masquerade\": {}\n              }\n            ]\n          }\n        },\n        \"networks\": [\n          {\n            \"name\": \"default\",\n            \"pod\": {}\n          }\n        ],\n        \"volumes\": [\n          {\n            \"name\": \"root\",\n            \"dataVolume\": {\n              \"name\": \"$(params.build-id)-root\"\n            }\n          },\n          {\n            \"name\": \"install\",\n            \"dataVolume\": {\n              \"name\": \"$(params.iso-dv-name)\"\n            }\n          },\n          {\n            \"name\": \"drivers\",\n            \"containerDisk\": {\n              \"image\": \"registry.redhat.io/container-native-virtualization/virtio-win-rhel9@sha256:9914bc4eeb31de5d2e9b3307f41795253db7f2de4b413f58504faf1dacecbcb4\"\n            }\n          },\n          {\n            \"name\": \"answer\",\n            \"sysprep\": {\n              \"configMap\": {\n                \"name\": \"$(params.build-id)-answer\"\n              }\n            }\n          }\n        ]\n      }\n    }\n  }\n}"
+              },
+              {
+                "name": "runStrategy",
+                "value": "RerunOnFailure"
+              },
+              {
+                "name": "setOwnerReference",
+                "value": "false"
+              }
+            ],
+            "runAfter": [
+              "modify-windows-iso-file"
+            ],
+            "taskRef": {
+              "name": "create-vm-from-manifest"
+            }
+          },
+          {
+            "name": "validate-guest-customization",
+            "params": [
+              {
+                "name": "action",
+                "value": "validate"
+              },
+              {
+                "name": "mode",
+                "value": "base"
+              },
+              {
+                "name": "build-id",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "image-name",
+                "value": "$(params.image-name)"
+              },
+              {
+                "name": "image-version",
+                "value": "$(params.image-version)"
+              },
+              {
+                "name": "source-image",
+                "value": "$(params.source-image)"
+              },
+              {
+                "name": "iso-url",
+                "value": "$(params.iso-url)"
+              },
+              {
+                "name": "iso-dv-name",
+                "value": "$(params.iso-dv-name)"
+              },
+              {
+                "name": "windows-edition",
+                "value": "$(params.windows-edition)"
+              },
+              {
+                "name": "accept-eula",
+                "value": "$(params.accept-eula)"
+              }
+            ],
+            "runAfter": [
+              "create-builder"
+            ],
+            "taskRef": {
+              "name": "windows11-image-action"
+            },
+            "timeout": "1h30m"
+          },
+          {
+            "name": "wait-for-sysprep-shutdown",
+            "params": [
+              {
+                "name": "vmiName",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "vmiNamespace",
+                "value": "$(context.pipelineRun.namespace)"
+              },
+              {
+                "name": "successCondition",
+                "value": "status.phase == Succeeded"
+              },
+              {
+                "name": "failureCondition",
+                "value": "status.phase in (Failed, Unknown)"
+              }
+            ],
+            "runAfter": [
+              "validate-guest-customization"
+            ],
+            "taskRef": {
+              "name": "wait-for-vmi-status"
+            },
+            "timeout": "30m"
+          },
+          {
+            "name": "publish-local-golden-image",
+            "params": [
+              {
+                "name": "manifest",
+                "value": "---\napiVersion: cdi.kubevirt.io/v1beta1\nkind: DataSource\nmetadata:\n  name: \"$(params.image-name)\"\n  labels:\n    demo: windows11-developer\n    demo.openshift.io/os: windows11\n    image-version: \"$(params.image-version)\"\n    instancetype.kubevirt.io/default-preference: windows.11.virtio\n    instancetype.kubevirt.io/default-preference-kind: VirtualMachineClusterPreference\n    instancetype.kubevirt.io/default-instancetype: u1.large\n    instancetype.kubevirt.io/default-instancetype-kind: VirtualMachineClusterInstancetype\nspec:\n  source:\n    pvc:\n      name: \"$(params.build-id)-root\"\n      namespace: \"$(context.pipelineRun.namespace)\"\n"
+              },
+              {
+                "name": "waitForSuccess",
+                "value": "true"
+              },
+              {
+                "name": "allowReplace",
+                "value": "false"
+              },
+              {
+                "name": "setOwnerReference",
+                "value": "false"
+              }
+            ],
+            "runAfter": [
+              "wait-for-sysprep-shutdown"
+            ],
+            "taskRef": {
+              "name": "modify-data-object"
+            },
+            "timeout": "10m"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Pipeline",
+      "metadata": {
+        "annotations": {
+          "demo.openshift.io/execution-cluster": "aro",
+          "tekton.dev/displayName": "Team X Windows 11 Developer Desktop \u2014 ARO only"
+        },
+        "name": "windows11-developer-customize",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "description": "ARO-only Windows 11 image workflow based on KubeVirt windows-customize v0.26.0. Local PVCs; no DR transfer.",
+        "finally": [
+          {
+            "name": "cleanup-vm",
+            "params": [
+              {
+                "name": "vmName",
+                "value": "$(tasks.create-builder.results.name)"
+              },
+              {
+                "name": "vmNamespace",
+                "value": "$(tasks.create-builder.results.namespace)"
+              },
+              {
+                "name": "stop",
+                "value": "false"
+              },
+              {
+                "name": "delete",
+                "value": "true"
+              }
+            ],
+            "taskRef": {
+              "name": "cleanup-vm"
+            },
+            "timeout": "10m",
+            "when": [
+              {
+                "input": "$(tasks.create-builder.status)",
+                "operator": "in",
+                "values": [
+                  "Succeeded"
+                ]
+              }
+            ]
+          },
+          {
+            "name": "cleanup-build-inputs",
+            "params": [
+              {
+                "name": "action",
+                "value": "cleanup-inputs"
+              },
+              {
+                "name": "build-id",
+                "value": "$(params.build-id)"
+              }
+            ],
+            "taskRef": {
+              "name": "windows11-image-action"
+            },
+            "when": [
+              {
+                "input": "$(tasks.create-builder.status)",
+                "operator": "in",
+                "values": [
+                  "Succeeded"
+                ]
+              }
+            ]
+          }
+        ],
+        "params": [
+          {
+            "default": "win11-dev-build3",
+            "name": "build-id",
+            "type": "string"
+          },
+          {
+            "default": "win11-dev-v1-2-0",
+            "name": "image-name",
+            "type": "string"
+          },
+          {
+            "default": "v1.2.0",
+            "name": "image-version",
+            "type": "string"
+          },
+          {
+            "default": "win11-base-v1-1-0",
+            "name": "source-image",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "name": "iso-url",
+            "type": "string"
+          },
+          {
+            "default": "win11-pro-install-media",
+            "name": "iso-dv-name",
+            "type": "string"
+          },
+          {
+            "default": "Windows 11 Pro",
+            "name": "windows-edition",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "name": "accept-eula",
+            "type": "string"
+          }
+        ],
+        "results": [
+          {
+            "name": "golden-image",
+            "value": "$(tasks.publish-local-golden-image.results.name)"
+          }
+        ],
+        "tasks": [
+          {
+            "name": "check-base-and-prepare",
+            "params": [
+              {
+                "name": "action",
+                "value": "prepare"
+              },
+              {
+                "name": "mode",
+                "value": "developer"
+              },
+              {
+                "name": "build-id",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "image-name",
+                "value": "$(params.image-name)"
+              },
+              {
+                "name": "image-version",
+                "value": "$(params.image-version)"
+              },
+              {
+                "name": "source-image",
+                "value": "$(params.source-image)"
+              },
+              {
+                "name": "iso-url",
+                "value": "$(params.iso-url)"
+              },
+              {
+                "name": "iso-dv-name",
+                "value": "$(params.iso-dv-name)"
+              },
+              {
+                "name": "windows-edition",
+                "value": "$(params.windows-edition)"
+              },
+              {
+                "name": "accept-eula",
+                "value": "$(params.accept-eula)"
+              }
+            ],
+            "taskRef": {
+              "name": "windows11-image-action"
+            },
+            "timeout": "1h30m"
+          },
+          {
+            "name": "clone-base-disk",
+            "params": [
+              {
+                "name": "manifest",
+                "value": "{\n  \"apiVersion\": \"cdi.kubevirt.io/v1beta1\",\n  \"kind\": \"DataVolume\",\n  \"metadata\": {\n    \"name\": \"$(params.build-id)-root\"\n  },\n  \"spec\": {\n    \"sourceRef\": {\n      \"kind\": \"DataSource\",\n      \"name\": \"$(params.source-image)\"\n    },\n    \"storage\": {\n      \"storageClassName\": \"anf\",\n      \"accessModes\": [\n        \"ReadWriteMany\"\n      ],\n      \"volumeMode\": \"Filesystem\",\n      \"resources\": {\n        \"requests\": {\n          \"storage\": \"100Gi\"\n        }\n      }\n    }\n  }\n}"
+              },
+              {
+                "name": "waitForSuccess",
+                "value": "true"
+              },
+              {
+                "name": "allowReplace",
+                "value": "false"
+              },
+              {
+                "name": "setOwnerReference",
+                "value": "false"
+              }
+            ],
+            "runAfter": [
+              "check-base-and-prepare"
+            ],
+            "taskRef": {
+              "name": "modify-data-object"
+            }
+          },
+          {
+            "name": "create-builder",
+            "params": [
+              {
+                "name": "manifest",
+                "value": "{\n  \"apiVersion\": \"kubevirt.io/v1\",\n  \"kind\": \"VirtualMachine\",\n  \"metadata\": {\n    \"name\": \"$(params.build-id)\",\n    \"labels\": {\n      \"demo\": \"windows11-developer\"\n    }\n  },\n  \"spec\": {\n    \"runStrategy\": \"RerunOnFailure\",\n    \"preference\": {\n      \"kind\": \"VirtualMachineClusterPreference\",\n      \"name\": \"windows.11.virtio\"\n    },\n    \"template\": {\n      \"metadata\": {\n        \"labels\": {\n          \"image-builder\": \"$(params.build-id)\"\n        }\n      },\n      \"spec\": {\n        \"nodeSelector\": {\n          \"workload\": \"virt\"\n        },\n        \"terminationGracePeriodSeconds\": 120,\n        \"domain\": {\n          \"cpu\": {\n            \"sockets\": 2,\n            \"cores\": 2,\n            \"threads\": 1\n          },\n          \"resources\": {\n            \"requests\": {\n              \"memory\": \"8Gi\", \"cpu\": \"2\"\n            }\n          },\n          \"machine\": {\n            \"type\": \"q35\"\n          },\n          \"firmware\": {\n            \"bootloader\": {\n              \"efi\": {\n                \"secureBoot\": true,\n                \"persistent\": true\n              }\n            }\n          },\n          \"features\": {\n            \"smm\": {\n              \"enabled\": true\n            }\n          },\n          \"devices\": {\n            \"tpm\": {\n              \"persistent\": true\n            },\n            \"disks\": [\n              {\n                \"name\": \"root\",\n                \"bootOrder\": 1,\n                \"disk\": {\n                  \"bus\": \"virtio\"\n                }\n              },\n              {\n                \"name\": \"answer\",\n                \"cdrom\": {\n                  \"bus\": \"sata\"\n                }\n              },\n              {\n                \"name\": \"drivers\",\n                \"cdrom\": {\n                  \"bus\": \"sata\"\n                }\n              }\n            ],\n            \"interfaces\": [\n              {\n                \"name\": \"default\",\n                \"model\": \"virtio\",\n                \"masquerade\": {}\n              }\n            ]\n          }\n        },\n        \"networks\": [\n          {\n            \"name\": \"default\",\n            \"pod\": {}\n          }\n        ],\n        \"volumes\": [\n          {\n            \"name\": \"root\",\n            \"dataVolume\": {\n              \"name\": \"$(params.build-id)-root\"\n            }\n          },\n          {\n            \"name\": \"answer\",\n            \"sysprep\": {\n              \"configMap\": {\n                \"name\": \"$(params.build-id)-answer\"\n              }\n            }\n          },\n          {\n            \"name\": \"drivers\",\n            \"containerDisk\": {\n              \"image\": \"registry.redhat.io/container-native-virtualization/virtio-win-rhel9@sha256:9914bc4eeb31de5d2e9b3307f41795253db7f2de4b413f58504faf1dacecbcb4\"\n            }\n          }\n        ]\n      }\n    }\n  }\n}"
+              },
+              {
+                "name": "runStrategy",
+                "value": "RerunOnFailure"
+              },
+              {
+                "name": "setOwnerReference",
+                "value": "false"
+              }
+            ],
+            "runAfter": [
+              "clone-base-disk"
+            ],
+            "taskRef": {
+              "name": "create-vm-from-manifest"
+            }
+          },
+          {
+            "name": "validate-guest-customization",
+            "params": [
+              {
+                "name": "action",
+                "value": "validate"
+              },
+              {
+                "name": "mode",
+                "value": "developer"
+              },
+              {
+                "name": "build-id",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "image-name",
+                "value": "$(params.image-name)"
+              },
+              {
+                "name": "image-version",
+                "value": "$(params.image-version)"
+              },
+              {
+                "name": "source-image",
+                "value": "$(params.source-image)"
+              },
+              {
+                "name": "iso-url",
+                "value": "$(params.iso-url)"
+              },
+              {
+                "name": "iso-dv-name",
+                "value": "$(params.iso-dv-name)"
+              },
+              {
+                "name": "windows-edition",
+                "value": "$(params.windows-edition)"
+              },
+              {
+                "name": "accept-eula",
+                "value": "$(params.accept-eula)"
+              }
+            ],
+            "runAfter": [
+              "create-builder"
+            ],
+            "taskRef": {
+              "name": "windows11-image-action"
+            },
+            "timeout": "1h30m"
+          },
+          {
+            "name": "wait-for-sysprep-shutdown",
+            "params": [
+              {
+                "name": "vmiName",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "vmiNamespace",
+                "value": "$(context.pipelineRun.namespace)"
+              },
+              {
+                "name": "successCondition",
+                "value": "status.phase == Succeeded"
+              },
+              {
+                "name": "failureCondition",
+                "value": "status.phase in (Failed, Unknown)"
+              }
+            ],
+            "runAfter": [
+              "validate-guest-customization"
+            ],
+            "taskRef": {
+              "name": "wait-for-vmi-status"
+            },
+            "timeout": "30m"
+          },
+          {
+            "name": "publish-local-golden-image",
+            "params": [
+              {
+                "name": "manifest",
+                "value": "---\napiVersion: cdi.kubevirt.io/v1beta1\nkind: DataSource\nmetadata:\n  name: \"$(params.image-name)\"\n  labels:\n    demo: windows11-developer\n    demo.openshift.io/os: windows11\n    image-version: \"$(params.image-version)\"\n    instancetype.kubevirt.io/default-preference: windows.11.virtio\n    instancetype.kubevirt.io/default-preference-kind: VirtualMachineClusterPreference\n    instancetype.kubevirt.io/default-instancetype: u1.large\n    instancetype.kubevirt.io/default-instancetype-kind: VirtualMachineClusterInstancetype\nspec:\n  source:\n    pvc:\n      name: \"$(params.build-id)-root\"\n      namespace: \"$(context.pipelineRun.namespace)\"\n"
+              },
+              {
+                "name": "waitForSuccess",
+                "value": "true"
+              },
+              {
+                "name": "allowReplace",
+                "value": "false"
+              },
+              {
+                "name": "setOwnerReference",
+                "value": "false"
+              }
+            ],
+            "runAfter": [
+              "wait-for-sysprep-shutdown"
+            ],
+            "taskRef": {
+              "name": "modify-data-object"
+            },
+            "timeout": "10m"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Task",
+      "metadata": {
+        "annotations": {
+          "artifacthub.io/category": "integration-delivery",
+          "artifacthub.io/maintainers": "- name: KubeVirt Tekton tasks maintainers\n  email: kubevirt-tekton-tasks@redhat.com\n",
+          "artifacthub.io/provider": "KubeVirt",
+          "artifacthub.io/recommendations": "- url: https://kubevirt.io/\n",
+          "tekton.dev/categories": "Automation",
+          "tekton.dev/displayName": "KubeVirt cleanup VM",
+          "tekton.dev/pipelines.minVersion": "0.43.0",
+          "tekton.dev/platforms": "linux/amd64,linux/s390x,linux/arm64",
+          "tekton.dev/tags": "kubevirt"
+        },
+        "labels": {
+          "app.kubernetes.io/version": "v0.26.0"
+        },
+        "name": "cleanup-vm",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "description": "Run commands in KubeVirt virtual machine. This task can stop and delete VMs",
+        "params": [
+          {
+            "description": "Name of a VM to execute the action in.",
+            "name": "vmName",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Namespace of a VM to execute the action in. (defaults to active namespace)",
+            "name": "vmNamespace",
+            "type": "string"
+          },
+          {
+            "default": "true",
+            "description": "Stops the VM after executing the commands when set to true.",
+            "name": "stop",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Deletes the VM after executing the commands when set to true.",
+            "name": "delete",
+            "type": "string"
+          },
+          {
+            "default": "30m",
+            "description": "Timeout for the command/script (includes potential VM start). The VM will be stopped or deleted accordingly once the timout expires. Should be in a 3h2m1s format.",
+            "name": "timeout",
+            "type": "string"
+          },
+          {
+            "default": "__empty__",
+            "description": "Secret to use when connecting to a VM.",
+            "name": "secretName",
+            "type": "string"
+          },
+          {
+            "default": [],
+            "description": "Command to execute in a VM.",
+            "name": "command",
+            "type": "array"
+          },
+          {
+            "default": [],
+            "description": "Arguments of a command.",
+            "name": "args",
+            "type": "array"
+          },
+          {
+            "default": "",
+            "description": "Script to execute in a VM.",
+            "name": "script",
+            "type": "string"
+          }
+        ],
+        "steps": [
+          {
+            "args": [
+              "--stop",
+              "$(params.stop)",
+              "--delete",
+              "$(params.delete)",
+              "--timeout",
+              "$(params.timeout)",
+              "--",
+              "$(params.command)",
+              "$(params.args)"
+            ],
+            "command": [
+              "entrypoint"
+            ],
+            "env": [
+              {
+                "name": "COMMAND",
+                "value": "execute-in-vm"
+              },
+              {
+                "name": "VM_NAME",
+                "value": "$(params.vmName)"
+              },
+              {
+                "name": "VM_NAMESPACE",
+                "value": "$(params.vmNamespace)"
+              },
+              {
+                "name": "EXECUTE_SCRIPT",
+                "value": "$(params.script)"
+              },
+              {
+                "name": "CONNECTION_SECRET_NAME",
+                "value": "$(params.secretName)"
+              }
+            ],
+            "image": "quay.io/kubevirt/tekton-tasks@sha256:87743fb600a52ee23ef8f673d286610fc0396e94790f2a9a38887329f1ff7445",
+            "name": "execute-in-vm",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/data/connectionsecret/",
+                "name": "connectionsecret",
+                "readOnly": true
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "name": "connectionsecret",
+            "secret": {
+              "optional": true,
+              "secretName": "$(params.secretName)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Task",
+      "metadata": {
+        "annotations": {
+          "artifacthub.io/category": "integration-delivery",
+          "artifacthub.io/maintainers": "- name: KubeVirt Tekton tasks maintainers\n  email: kubevirt-tekton-tasks@redhat.com\n",
+          "artifacthub.io/provider": "KubeVirt",
+          "artifacthub.io/recommendations": "- url: https://kubevirt.io/\n",
+          "tekton.dev/categories": "Automation",
+          "tekton.dev/displayName": "KubeVirt create VM from manifest",
+          "tekton.dev/pipelines.minVersion": "0.43.0",
+          "tekton.dev/platforms": "linux/amd64,linux/s390x,linux/arm64",
+          "tekton.dev/tags": "kubevirt"
+        },
+        "labels": {
+          "app.kubernetes.io/version": "v0.26.0"
+        },
+        "name": "create-vm-from-manifest",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "description": "Automates creation of the KubeVirt virtual machine. User can create VM from manifest or with the same parameters as for virtctl. It is possible to immediatelly start the vm after creation with startVM parameter.",
+        "params": [
+          {
+            "default": "",
+            "description": "YAML manifest of a VirtualMachine resource to be created.",
+            "name": "manifest",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Parameters for virtctl create vm command that will be used to create VirtualMachine.",
+            "name": "virtctl",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Namespace where to create the VM. (defaults to manifest namespace or active namespace)",
+            "name": "namespace",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Set to true or false to start / not start vm after creation. In case of runStrategy is set to Always, startVM flag is ignored.",
+            "name": "startVM",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Set runStrategy to VM. If runStrategy is set, vm.spec.running attribute is set to nil.",
+            "name": "runStrategy",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Set owner reference to the new object created by the task run pod. Allowed values true/false",
+            "name": "setOwnerReference",
+            "type": "string"
+          }
+        ],
+        "results": [
+          {
+            "description": "The name of a VM that was created.",
+            "name": "name"
+          },
+          {
+            "description": "The namespace of a VM that was created.",
+            "name": "namespace"
+          }
+        ],
+        "steps": [
+          {
+            "args": [
+              "--output=yaml"
+            ],
+            "command": [
+              "create-vm"
+            ],
+            "env": [
+              {
+                "name": "VM_MANIFEST",
+                "value": "$(params.manifest)"
+              },
+              {
+                "name": "VM_NAMESPACE",
+                "value": "$(params.namespace)"
+              },
+              {
+                "name": "VIRTCTL",
+                "value": "$(params.virtctl)"
+              },
+              {
+                "name": "START_VM",
+                "value": "$(params.startVM)"
+              },
+              {
+                "name": "SET_OWNER_REFERENCE",
+                "value": "$(params.setOwnerReference)"
+              },
+              {
+                "name": "RUN_STRATEGY",
+                "value": "$(params.runStrategy)"
+              },
+              {
+                "name": "POD_NAMESPACE",
+                "valueFrom": {
+                  "fieldRef": {
+                    "fieldPath": "metadata.namespace"
+                  }
+                }
+              },
+              {
+                "name": "POD_NAME",
+                "valueFrom": {
+                  "fieldRef": {
+                    "fieldPath": "metadata.name"
+                  }
+                }
+              }
+            ],
+            "image": "quay.io/kubevirt/tekton-tasks@sha256:87743fb600a52ee23ef8f673d286610fc0396e94790f2a9a38887329f1ff7445",
+            "name": "createvm",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Task",
+      "metadata": {
+        "annotations": {
+          "artifacthub.io/category": "integration-delivery",
+          "artifacthub.io/maintainers": "- name: KubeVirt Tekton tasks maintainers\n  email: kubevirt-tekton-tasks@redhat.com\n",
+          "artifacthub.io/provider": "KubeVirt",
+          "artifacthub.io/recommendations": "- url: https://kubevirt.io/\n",
+          "tekton.dev/categories": "Automation",
+          "tekton.dev/displayName": "KubeVirt modify data object",
+          "tekton.dev/pipelines.minVersion": "0.43.0",
+          "tekton.dev/platforms": "linux/amd64,linux/s390x,linux/arm64",
+          "tekton.dev/tags": "kubevirt"
+        },
+        "labels": {
+          "app.kubernetes.io/version": "v0.26.0"
+        },
+        "name": "modify-data-object",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "description": "This task modifies a data object (DataVolume or DataSource). It can optionally wait until CDI imports finish.",
+        "params": [
+          {
+            "default": "",
+            "description": "YAML manifest of a data object to be created.",
+            "name": "manifest",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Namespace where to create the data object. (defaults to manifest namespace or active namespace)",
+            "name": "namespace",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Set to \"true\" or \"false\" if container should wait for Ready condition of the data object.",
+            "name": "waitForSuccess",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Allow replacing an already existing data object (same combination name/namespace). Allowed values true/false",
+            "name": "allowReplace",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Set to `true` or `false` if task should delete the specified DataVolume, DataSource or PersistentVolumeClaim. If set to 'true' the ds/dv/pvc will be deleted and all other parameters are ignored.",
+            "name": "deleteObject",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Kind of the data object to delete. This parameter is used only for Delete operation.",
+            "name": "deleteObjectKind",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Name of the data object to delete. This parameter is used only for Delete operation.",
+            "name": "deleteObjectName",
+            "type": "string"
+          },
+          {
+            "default": "1h",
+            "description": "When waitForSuccess parameter is set to true, this parameter defines how long the task will wait until it timeouts. Should be in a 3h2m1s format.",
+            "name": "timeout",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "description": "Set owner reference to the new object created by the task run pod. Allowed values true/false",
+            "name": "setOwnerReference",
+            "type": "string"
+          }
+        ],
+        "results": [
+          {
+            "description": "The name of the data object that was created.",
+            "name": "name"
+          },
+          {
+            "description": "The namespace of the data object that was created.",
+            "name": "namespace"
+          }
+        ],
+        "steps": [
+          {
+            "args": [
+              "--output=yaml"
+            ],
+            "command": [
+              "modify-data-object"
+            ],
+            "env": [
+              {
+                "name": "DATA_OBJECT_MANIFEST",
+                "value": "$(params.manifest)"
+              },
+              {
+                "name": "DATA_OBJECT_NAMESPACE",
+                "value": "$(params.namespace)"
+              },
+              {
+                "name": "WAIT_FOR_SUCCESS",
+                "value": "$(params.waitForSuccess)"
+              },
+              {
+                "name": "ALLOW_REPLACE",
+                "value": "$(params.allowReplace)"
+              },
+              {
+                "name": "DELETE_OBJECT",
+                "value": "$(params.deleteObject)"
+              },
+              {
+                "name": "DELETE_OBJECT_KIND",
+                "value": "$(params.deleteObjectKind)"
+              },
+              {
+                "name": "DELETE_OBJECT_NAME",
+                "value": "$(params.deleteObjectName)"
+              },
+              {
+                "name": "SET_OWNER_REFERENCE",
+                "value": "$(params.setOwnerReference)"
+              },
+              {
+                "name": "TIMEOUT",
+                "value": "$(params.timeout)"
+              },
+              {
+                "name": "POD_NAMESPACE",
+                "valueFrom": {
+                  "fieldRef": {
+                    "fieldPath": "metadata.namespace"
+                  }
+                }
+              },
+              {
+                "name": "POD_NAME",
+                "valueFrom": {
+                  "fieldRef": {
+                    "fieldPath": "metadata.name"
+                  }
+                }
+              }
+            ],
+            "image": "quay.io/kubevirt/tekton-tasks@sha256:87743fb600a52ee23ef8f673d286610fc0396e94790f2a9a38887329f1ff7445",
+            "name": "modify-data-object",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Task",
+      "metadata": {
+        "annotations": {
+          "artifacthub.io/category": "integration-delivery",
+          "artifacthub.io/maintainers": "- name: KubeVirt Tekton tasks maintainers\n  email: kubevirt-tekton-tasks@redhat.com\n",
+          "artifacthub.io/provider": "KubeVirt",
+          "artifacthub.io/recommendations": "- url: https://kubevirt.io/\n",
+          "tekton.dev/categories": "Automation",
+          "tekton.dev/displayName": "KubeVirt wait for VMI status",
+          "tekton.dev/pipelines.minVersion": "0.43.0",
+          "tekton.dev/platforms": "linux/amd64,linux/s390x,linux/arm64",
+          "tekton.dev/tags": "kubevirt"
+        },
+        "labels": {
+          "app.kubernetes.io/version": "v0.26.0"
+        },
+        "name": "wait-for-vmi-status",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "description": "This tasks waits until KubeVirt virtual machine is in some  state. It can be used in pipeline where user needs to wait until e.g.  VM finish some installation.",
+        "params": [
+          {
+            "description": "Name of a VirtualMachineInstance to wait for.",
+            "name": "vmiName",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "Namespace of a VirtualMachineInstance to wait for. (defaults to manifest namespace or active namespace)",
+            "name": "vmiNamespace",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "description": "A label selector expression to decide if the VirtualMachineInstance (VMI) is in a success state. Eg. \"status.phase == Succeeded\". It is evaluated on each VMI update and will result in this task succeeding if true.",
+            "name": "successCondition"
+          },
+          {
+            "default": "",
+            "description": "A label selector expression to decide if the VirtualMachineInstance (VMI) is in a failed state. Eg. \"status.phase in (Failed, Unknown)\". It is evaluated on each VMI update and will result in this task failing if true.",
+            "name": "failureCondition"
+          }
+        ],
+        "steps": [
+          {
+            "command": [
+              "entrypoint"
+            ],
+            "env": [
+              {
+                "name": "COMMAND",
+                "value": "wait-for-vmi-status"
+              },
+              {
+                "name": "VMI_NAME",
+                "value": "$(params.vmiName)"
+              },
+              {
+                "name": "VMI_NAMESPACE",
+                "value": "$(params.vmiNamespace)"
+              },
+              {
+                "name": "SUCCESS_CONDITION",
+                "value": "$(params.successCondition)"
+              },
+              {
+                "name": "FAILURE_CONDITION",
+                "value": "$(params.failureCondition)"
+              }
+            ],
+            "image": "quay.io/kubevirt/tekton-tasks@sha256:87743fb600a52ee23ef8f673d286610fc0396e94790f2a9a38887329f1ff7445",
+            "name": "wait-for-vmi-status",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "tekton.dev/v1",
+      "kind": "Task",
+      "metadata": {
+        "name": "windows11-image-action",
+        "namespace": "image-factory"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "action",
+            "type": "string"
+          },
+          {
+            "default": "developer",
+            "name": "mode",
+            "type": "string"
+          },
+          {
+            "default": "win11-dev-build1",
+            "name": "build-id",
+            "type": "string"
+          },
+          {
+            "default": "win11-dev-v1-0-0",
+            "name": "image-name",
+            "type": "string"
+          },
+          {
+            "default": "v1.0.0",
+            "name": "image-version",
+            "type": "string"
+          },
+          {
+            "default": "win11-base-v1-0-0",
+            "name": "source-image",
+            "type": "string"
+          },
+          {
+            "default": "",
+            "name": "iso-url",
+            "type": "string"
+          },
+          {
+            "default": "win11-pro-install-media",
+            "name": "iso-dv-name",
+            "type": "string"
+          },
+          {
+            "default": "Windows 11 Pro",
+            "name": "windows-edition",
+            "type": "string"
+          },
+          {
+            "default": "false",
+            "name": "accept-eula",
+            "type": "string"
+          }
+        ],
+        "steps": [
+          {
+            "args": [
+              "$(params.action)"
+            ],
+            "command": [
+              "python3",
+              "/opt/source/image-controller.py"
+            ],
+            "env": [
+              {
+                "name": "MODE",
+                "value": "$(params.mode)"
+              },
+              {
+                "name": "BUILD_ID",
+                "value": "$(params.build-id)"
+              },
+              {
+                "name": "IMAGE_NAME",
+                "value": "$(params.image-name)"
+              },
+              {
+                "name": "IMAGE_VERSION",
+                "value": "$(params.image-version)"
+              },
+              {
+                "name": "SOURCE_IMAGE",
+                "value": "$(params.source-image)"
+              },
+              {
+                "name": "ISO_URL",
+                "value": "$(params.iso-url)"
+              },
+              {
+                "name": "ISO_DV_NAME",
+                "value": "$(params.iso-dv-name)"
+              },
+              {
+                "name": "WINDOWS_EDITION",
+                "value": "$(params.windows-edition)"
+              },
+              {
+                "name": "ACCEPT_EULA",
+                "value": "$(params.accept-eula)"
+              },
+              {
+                "name": "NAMESPACE",
+                "valueFrom": {
+                  "fieldRef": {
+                    "fieldPath": "metadata.namespace"
+                  }
+                }
+              }
+            ],
+            "image": "image-registry.openshift-image-registry.svc:5000/image-factory/windows-factory@sha256:9c11816820b13306d59a9c7b9e6adf26d74dffcd52843be6a54c94e50a576225",
+            "name": "run",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "volumeMounts": [
+              {
+                "mountPath": "/opt/source",
+                "name": "source"
+              }
+            ]
+          }
+        ],
+        "volumes": [
+          {
+            "configMap": {
+              "name": "windows11-dev-source"
+            },
+            "name": "source"
+          }
+        ]
+      }
+    }
+  ]
+}

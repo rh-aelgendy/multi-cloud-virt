@@ -1,0 +1,303 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "cluster.open-cluster-management.io/v1beta2",
+      "kind": "ManagedClusterSetBinding",
+      "metadata": {
+        "name": "default",
+        "namespace": "vm-demo-policies"
+      },
+      "spec": {
+        "clusterSet": "default"
+      }
+    },
+    {
+      "apiVersion": "cluster.open-cluster-management.io/v1beta1",
+      "kind": "Placement",
+      "metadata": {
+        "name": "vm-demo",
+        "namespace": "vm-demo-policies"
+      },
+      "spec": {
+        "clusterSets": [
+          "default"
+        ],
+        "numberOfClusters": 1,
+        "predicates": [
+          {
+            "requiredClusterSelector": {
+              "labelSelector": {
+                "matchLabels": {
+                  "local-cluster": "true"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "policy.open-cluster-management.io/v1",
+      "kind": "Policy",
+      "metadata": {
+        "name": "demo-01-project-ownership",
+        "namespace": "vm-demo-policies",
+        "labels": {
+          "demo": "vm-islands",
+          "demo.openshift.io/scenario": "one-click-compliance"
+        },
+        "annotations": {
+          "policy.open-cluster-management.io/description": "Adds the same Team X ownership and cost-center labels to linux-vms-prod and windows-vms-vdi. Does not change VM definitions.",
+          "demo.openshift.io/title": "01 project ownership"
+        }
+      },
+      "spec": {
+        "disabled": false,
+        "remediationAction": "inform",
+        "policy-templates": [
+          {
+            "objectDefinition": {
+              "apiVersion": "policy.open-cluster-management.io/v1",
+              "kind": "ConfigurationPolicy",
+              "metadata": {
+                "name": "demo-01-project-ownership"
+              },
+              "spec": {
+                "remediationAction": "inform",
+                "severity": "low",
+                "pruneObjectBehavior": "None",
+                "evaluationInterval": {
+                  "compliant": "30s",
+                  "noncompliant": "10s"
+                },
+                "namespaceSelector": {
+                  "include": [
+                    "linux-vms-prod",
+                    "windows-vms-vdi"
+                  ]
+                },
+                "object-templates": [
+                  {
+                    "complianceType": "musthave",
+                    "objectDefinition": {
+                      "apiVersion": "v1",
+                      "kind": "Namespace",
+                      "metadata": {
+                        "name": "linux-vms-prod",
+                        "labels": {
+                          "demo.openshift.io/owner": "team-x",
+                          "demo.openshift.io/cost-center": "virt-demo"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "complianceType": "musthave",
+                    "objectDefinition": {
+                      "apiVersion": "v1",
+                      "kind": "Namespace",
+                      "metadata": {
+                        "name": "windows-vms-vdi",
+                        "labels": {
+                          "demo.openshift.io/owner": "team-x",
+                          "demo.openshift.io/cost-center": "virt-demo"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "policy.open-cluster-management.io/v1",
+      "kind": "PlacementBinding",
+      "metadata": {
+        "name": "demo-01-project-ownership",
+        "namespace": "vm-demo-policies"
+      },
+      "placementRef": {
+        "apiGroup": "cluster.open-cluster-management.io",
+        "kind": "Placement",
+        "name": "vm-demo"
+      },
+      "subjects": [
+        {
+          "apiGroup": "policy.open-cluster-management.io",
+          "kind": "Policy",
+          "name": "demo-01-project-ownership"
+        }
+      ]
+    },
+    {
+      "apiVersion": "policy.open-cluster-management.io/v1",
+      "kind": "Policy",
+      "metadata": {
+        "name": "demo-02-vm-capacity",
+        "namespace": "vm-demo-policies",
+        "labels": {
+          "demo": "vm-islands",
+          "demo.openshift.io/scenario": "one-click-compliance"
+        },
+        "annotations": {
+          "policy.open-cluster-management.io/description": "Limit only vm-governance-lab to two VM definitions; a third create is rejected. Existing production, VDI and density VMs are unaffected.",
+          "demo.openshift.io/title": "02 vm capacity"
+        }
+      },
+      "spec": {
+        "disabled": false,
+        "remediationAction": "inform",
+        "policy-templates": [
+          {
+            "objectDefinition": {
+              "apiVersion": "policy.open-cluster-management.io/v1",
+              "kind": "ConfigurationPolicy",
+              "metadata": {
+                "name": "demo-02-vm-capacity"
+              },
+              "spec": {
+                "remediationAction": "inform",
+                "severity": "low",
+                "pruneObjectBehavior": "None",
+                "evaluationInterval": {
+                  "compliant": "30s",
+                  "noncompliant": "10s"
+                },
+                "namespaceSelector": {
+                  "include": [
+                    "vm-governance-lab"
+                  ]
+                },
+                "object-templates": [
+                  {
+                    "complianceType": "musthave",
+                    "objectDefinition": {
+                      "apiVersion": "v1",
+                      "kind": "ResourceQuota",
+                      "metadata": {
+                        "name": "demo-vm-capacity",
+                        "namespace": "vm-governance-lab"
+                      },
+                      "spec": {
+                        "hard": {
+                          "count/virtualmachines.kubevirt.io": "2"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "policy.open-cluster-management.io/v1",
+      "kind": "PlacementBinding",
+      "metadata": {
+        "name": "demo-02-vm-capacity",
+        "namespace": "vm-demo-policies"
+      },
+      "placementRef": {
+        "apiGroup": "cluster.open-cluster-management.io",
+        "kind": "Placement",
+        "name": "vm-demo"
+      },
+      "subjects": [
+        {
+          "apiGroup": "policy.open-cluster-management.io",
+          "kind": "Policy",
+          "name": "demo-02-vm-capacity"
+        }
+      ]
+    },
+    {
+      "apiVersion": "policy.open-cluster-management.io/v1",
+      "kind": "Policy",
+      "metadata": {
+        "name": "demo-03-golden-image-catalog",
+        "namespace": "vm-demo-policies",
+        "labels": {
+          "demo": "vm-islands",
+          "demo.openshift.io/scenario": "one-click-compliance"
+        },
+        "annotations": {
+          "policy.open-cluster-management.io/description": "Add catalog ownership/lifecycle labels to the actual local Windows 11 developer golden image; metadata compliance only.",
+          "demo.openshift.io/title": "03 golden image catalog"
+        }
+      },
+      "spec": {
+        "disabled": false,
+        "remediationAction": "inform",
+        "policy-templates": [
+          {
+            "objectDefinition": {
+              "apiVersion": "policy.open-cluster-management.io/v1",
+              "kind": "ConfigurationPolicy",
+              "metadata": {
+                "name": "demo-03-golden-image-catalog"
+              },
+              "spec": {
+                "remediationAction": "inform",
+                "severity": "low",
+                "pruneObjectBehavior": "None",
+                "evaluationInterval": {
+                  "compliant": "30s",
+                  "noncompliant": "10s"
+                },
+                "namespaceSelector": {
+                  "include": [
+                    "image-factory"
+                  ]
+                },
+                "object-templates": [
+                  {
+                    "complianceType": "musthave",
+                    "objectDefinition": {
+                      "apiVersion": "cdi.kubevirt.io/v1beta1",
+                      "kind": "DataSource",
+                      "metadata": {
+                        "name": "win11-dev-v1-0-0",
+                        "labels": {
+                          "demo.openshift.io/catalog-owner": "team-x",
+                          "demo.openshift.io/lifecycle": "golden",
+                          "image-version": "v1.0.0"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "policy.open-cluster-management.io/v1",
+      "kind": "PlacementBinding",
+      "metadata": {
+        "name": "demo-03-golden-image-catalog",
+        "namespace": "vm-demo-policies"
+      },
+      "placementRef": {
+        "apiGroup": "cluster.open-cluster-management.io",
+        "kind": "Placement",
+        "name": "vm-demo"
+      },
+      "subjects": [
+        {
+          "apiGroup": "policy.open-cluster-management.io",
+          "kind": "Policy",
+          "name": "demo-03-golden-image-catalog"
+        }
+      ]
+    }
+  ]
+}
