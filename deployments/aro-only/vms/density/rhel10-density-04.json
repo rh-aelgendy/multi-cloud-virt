@@ -7,7 +7,7 @@
     "labels": {
       "demo": "aro-density",
       "os-version": "rhel10",
-      "owner": "team-x"
+      "owner": "achmea-techday"
     },
     "annotations": {
       "demo.openshift.io/login-user": "demo"
