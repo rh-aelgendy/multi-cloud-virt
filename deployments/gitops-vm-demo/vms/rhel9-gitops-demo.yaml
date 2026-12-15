@@ -13,10 +13,10 @@ spec:
     - metadata:
         name: rhel9-gitops-demo-root
       spec:
-        sourceRef:
-          kind: DataSource
-          name: rhel9
-          namespace: openshift-virtualization-os-images
+        source:
+          registry:
+            url: docker://registry.redhat.io/rhel9/rhel-guest-image@sha256:18019682bc8c7ca8e682a86d3df473eceae2543f32b319bd15aa20f83deeff12
+            pullMethod: node
         storage:
           storageClassName: managed-csi
           accessModes:
