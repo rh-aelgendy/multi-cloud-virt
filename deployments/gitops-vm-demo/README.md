@@ -2,12 +2,11 @@
 
 This example uses YAML definitions for RHEL 9 and RHEL 10 on ARO.
 Each VM has 2 vCPU, a 500m CPU request, 2 GiB RAM and an independent 50 GiB
-ANF disk. Both run on workload=virt nodes and support live migration.
-The existing guest images are cloned locally.
+disk. Both run on workload=virt nodes. Storage details are below.
 
 ## Setup
 
-Install OpenShift GitOps from OperatorHub first. Wait for the default
+Apply operator.yaml to install OpenShift GitOps first. Wait for the default
 openshift-gitops Argo CD instance and application controller to become ready.
 These examples assume that default instance and service account names.
 
@@ -67,10 +66,13 @@ Application, then explicitly delete these two VMs and their associated disks
 only after reviewing disk ownership. Preserve the login Secrets if you want to
 reuse the same credentials for the next rehearsal.
 
-## Validation
+## Storage and validation
 
-The VM YAML is intended for the current ARO cluster, with anf storage and
-rhel9/rhel10 DataSources in openshift-virtualization-os-images. Initial validation
-uses server dry-run in an existing project. No VMs have been deployed by preparing
-these files. A complete GitOps rehearsal requires the operator, publishing the
-source path, credential bootstrap, and an actual sync.
+RHEL 10 clones a local image onto a 50 GiB ANF disk with shared-storage live
+migration. RHEL 9 imports the same pinned vendor image used by the local image
+catalog onto a 50 GiB managed-csi disk, avoiding extra ANF throughput allocation.
+Its single-writer disk does not support shared-storage live migration.
+
+Both definitions passed server dry-run validation. GitOps synchronization and
+restoration of the owner label after a manual drift test have been verified.
+Initial guest login synchronization can wait for cloud-init to create demo.
