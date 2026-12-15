@@ -1,0 +1,87 @@
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: rhel10-gitops-demo
+  namespace: gitops-vms-demo
+  labels:
+    app.kubernetes.io/part-of: gitops-vm-demo
+    owner: platform-team
+    environment: demo
+spec:
+  runStrategy: Always
+  dataVolumeTemplates:
+    - metadata:
+        name: rhel10-gitops-demo-root
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: rhel10
+          namespace: openshift-virtualization-os-images
+        storage:
+          storageClassName: anf
+          accessModes:
+            - ReadWriteMany
+          volumeMode: Filesystem
+          resources:
+            requests:
+              storage: 40Gi
+  template:
+    metadata:
+      labels:
+        app: rhel10-gitops-demo
+        app.kubernetes.io/part-of: gitops-vm-demo
+    spec:
+      nodeSelector:
+        workload: virt
+      evictionStrategy: LiveMigrate
+      domain:
+        cpu:
+          cores: 2
+        memory:
+          guest: 2Gi
+        resources:
+          requests:
+            cpu: "500m"
+            memory: 2Gi
+        devices:
+          disks:
+            - name: root
+              disk:
+                bus: virtio
+            - name: cloudinit
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              masquerade: {}
+              model: virtio
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: root
+          dataVolume:
+            name: rhel10-gitops-demo-root
+        - name: cloudinit
+          cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              users:
+                - name: demo
+                  groups: wheel
+                  sudo: ALL=(ALL) NOPASSWD:ALL
+                  shell: /bin/bash
+                  lock_passwd: false
+              runcmd:
+                - [systemctl, enable, --now, qemu-guest-agent]
+      accessCredentials:
+        - userPassword:
+            source:
+              secret:
+                secretName: rhel10-gitops-demo-login
+            propagationMethod:
+              qemuGuestAgent: {}
+      readinessProbe:
+        guestAgentPing: {}
+        initialDelaySeconds: 30
+        periodSeconds: 10
