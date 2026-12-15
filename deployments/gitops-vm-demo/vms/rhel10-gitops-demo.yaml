@@ -5,7 +5,7 @@ metadata:
   namespace: gitops-vms-demo
   labels:
     app.kubernetes.io/part-of: gitops-vm-demo
-    owner: platform-team
+    owner: dev-team
     environment: demo
 spec:
   runStrategy: Always
