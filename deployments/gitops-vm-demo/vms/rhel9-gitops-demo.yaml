@@ -18,9 +18,9 @@ spec:
           name: rhel9
           namespace: openshift-virtualization-os-images
         storage:
-          storageClassName: anf
+          storageClassName: managed-csi
           accessModes:
-            - ReadWriteMany
+            - ReadWriteOnce
           volumeMode: Filesystem
           resources:
             requests:
@@ -33,7 +33,6 @@ spec:
     spec:
       nodeSelector:
         workload: virt
-      evictionStrategy: LiveMigrate
       domain:
         cpu:
           cores: 2
