@@ -24,7 +24,7 @@ spec:
           volumeMode: Filesystem
           resources:
             requests:
-              storage: 40Gi
+              storage: 50Gi
   template:
     metadata:
       labels:

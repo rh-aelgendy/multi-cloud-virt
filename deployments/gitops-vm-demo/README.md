@@ -1,7 +1,7 @@
 # Two RHEL VMs managed through GitOps
 
 This example uses YAML definitions for RHEL 9 and RHEL 10 on ARO.
-Each VM has 2 vCPU, a 500m CPU request, 2 GiB RAM and an independent 40 GiB
+Each VM has 2 vCPU, a 500m CPU request, 2 GiB RAM and an independent 50 GiB
 ANF disk. Both run on workload=virt nodes and support live migration.
 The existing guest images are cloned locally.
 
