@@ -38,11 +38,11 @@ spec:
         cpu:
           cores: 2
         memory:
-          guest: 2Gi
+          guest: 4Gi
         resources:
           requests:
             cpu: "500m"
-            memory: 2Gi
+            memory: 4Gi
         devices:
           disks:
             - name: root
