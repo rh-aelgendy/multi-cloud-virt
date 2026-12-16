@@ -5,8 +5,8 @@ metadata:
   namespace: gitops-vms-demo
   labels:
     app.kubernetes.io/part-of: gitops-vm-demo
-    owner: platform-team
-    environment: demo
+    owner: achmea-team
+    environment: prod
 spec:
   runStrategy: Always
   dataVolumeTemplates:
